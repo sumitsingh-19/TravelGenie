@@ -162,10 +162,10 @@ function LandingPage() {
           NAVBAR
       ========================================================= */}
       <header className="sticky top-0 z-50 bg-white/85 dark:bg-[#14171d]/85 backdrop-blur-md border-b border-[#eaeaea]/80 dark:border-[#222731]/80 transition-colors">
-        <div className="max-w-[1400px] mx-auto px-6 h-20 flex items-center justify-between">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2">
           <div
             onClick={() => navigate("/")}
-            className="cursor-pointer text-[26px] font-semibold tracking-[-0.5px] text-[#202020] dark:text-white flex items-center gap-2"
+            className="cursor-pointer text-[20px] sm:text-[26px] font-semibold tracking-[-0.5px] text-[#202020] dark:text-white flex items-center gap-2 shrink-0"
           >
             <span>Travel<span className="font-normal text-[#ff573d]">Genie</span></span>
           </div>
@@ -213,21 +213,21 @@ function LandingPage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3 md:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             <ThemeToggle />
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="text-[15px] font-medium text-[#333] dark:text-white hover:text-[#ff573d] transition px-3 py-2"
+              className="whitespace-nowrap shrink-0 text-[13px] sm:text-[15px] font-medium text-[#333] dark:text-white hover:text-[#ff573d] transition px-2 sm:px-3 py-1.5 sm:py-2"
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={() => navigate("/register")}
-              className="h-[44px] md:h-[46px] px-5 md:px-6 rounded-full bg-[#ff573d] text-white text-[14px] md:text-[15px] font-medium hover:bg-[#f44d33] hover:shadow-[0_6px_20px_rgba(255,87,61,0.3)] active:scale-[0.98] transition shadow-xs"
+              className="whitespace-nowrap shrink-0 h-[36px] sm:h-[44px] md:h-[46px] px-3.5 sm:px-5 md:px-6 rounded-full bg-[#ff573d] text-white text-[13px] sm:text-[14px] md:text-[15px] font-medium hover:bg-[#f44d33] hover:shadow-[0_6px_20px_rgba(255,87,61,0.3)] active:scale-[0.98] transition shadow-xs flex items-center justify-center"
             >
-              Get Started Free
+              Get Started<span className="hidden sm:inline">&nbsp;Free</span>
             </button>
           </div>
         </div>
