@@ -138,11 +138,10 @@ function CreateTripPage() {
                   key={dest}
                   type="button"
                   onClick={() => setFormData({ ...formData, destination: dest })}
-                  className={`text-[12px] px-3 py-1 rounded-full border transition ${
-                    formData.destination.toLowerCase() === dest.toLowerCase()
+                  className={`text-[12px] px-3 py-1 rounded-full border transition ${formData.destination.toLowerCase() === dest.toLowerCase()
                       ? "bg-[#ff573d] text-white border-[#ff573d]"
                       : "bg-[#f8f8f8] dark:bg-[#181d26] border-[#e2e2e2] dark:border-[#282f3a] text-[#555] dark:text-[#cbd5e1] hover:border-[#ff573d]"
-                  }`}
+                    }`}
                 >
                   {dest}
                 </button>
@@ -210,7 +209,7 @@ function CreateTripPage() {
               </label>
               <input
                 type="number"
-                step="500"
+                step="1"
                 min="100"
                 placeholder="Enter budget (e.g. 1500)"
                 value={formData.budget}
@@ -231,11 +230,10 @@ function CreateTripPage() {
                 <div
                   key={style.label}
                   onClick={() => setFormData({ ...formData, travelStyle: style.label })}
-                  className={`cursor-pointer p-4 rounded-2xl border transition ${
-                    formData.travelStyle === style.label
+                  className={`cursor-pointer p-4 rounded-2xl border transition ${formData.travelStyle === style.label
                       ? "bg-[#ff573d]/10 dark:bg-[#ff573d]/15 border-[#ff573d] ring-2 ring-[#ff573d]/20"
                       : "bg-[#fafafa] dark:bg-[#181d26] border-[#e5e5e5] dark:border-[#282f3a] hover:border-[#ccc] dark:hover:border-[#3b4354]"
-                  }`}
+                    }`}
                 >
                   <h4 className="text-[15px] font-bold text-[#202020] dark:text-white">{style.label}</h4>
                   <p className="text-[12px] text-[#666] dark:text-[#94a3b8] mt-1">{style.desc}</p>

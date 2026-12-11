@@ -20,7 +20,16 @@ dotenv.config();
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(",").map((o) => o.trim()).filter(Boolean)
+  : null;
+
+app.use(
+  cors({
+    origin: allowedOrigins ? allowedOrigins : true,
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // Base health check
@@ -29,6 +38,13 @@ app.get("/", (req, res) => {
     message: "TravelGenie API Server is running",
     version: "1.0.0",
     status: "healthy",
+  });
+});
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "ok",
+    dbState: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
   });
 });
 
