@@ -5,37 +5,53 @@ export default function ThemeToggle({ className = "", showLabel = false }) {
   const { isDark, toggleTheme } = useTheme();
 
   return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      title={isDark ? "Switch to Light Mode (Warm Beige)" : "Switch to Dark Mode (Obsidian)"}
-      aria-label="Toggle color theme"
-      className={`
-        relative inline-flex items-center justify-center
-        h-10 px-3 rounded-full
-        border transition-all duration-300 select-none
-        ${
-          isDark
-            ? "bg-[#1e232d] border-[#303846] text-[#ff735c] hover:border-[#ff735c]/50 hover:bg-[#252b37] shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
-            : "bg-white border-[#e5e1d8] text-[#ff573d] hover:border-[#ff573d]/40 hover:bg-[#faf7f2] shadow-xs hover:shadow-sm"
-        }
-        ${className}
-      `}
-    >
-      <div className="flex items-center gap-2">
-        <span className="relative flex items-center justify-center w-5 h-5">
-          {isDark ? (
-            <Sun size={17} className="transition-transform duration-500 rotate-0 scale-100 text-amber-400" />
-          ) : (
-            <Moon size={17} className="transition-transform duration-500 rotate-0 scale-100 text-[#ff573d]" />
-          )}
+    <div className={`inline-flex items-center gap-2 shrink-0 ${className}`}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!isDark}
+        onClick={toggleTheme}
+        title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+        aria-label="Toggle color theme"
+        className={`
+          relative inline-flex items-center w-[46px] h-[26px] rounded-full p-[3px]
+          transition-colors duration-300 ease-out border select-none shrink-0
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff573d]/60
+          ${
+            isDark
+              ? "bg-[#1e1e21] border-white/15 hover:border-white/25"
+              : "bg-[#ff573d] border-[#ff573d] shadow-[0_4px_14px_rgba(255,87,61,0.4)]"
+          }
+        `}
+      >
+        {/* Subtle track icons */}
+        <Moon
+          size={11}
+          className={`absolute left-[6px] transition-opacity duration-300 ${
+            isDark ? "opacity-0" : "opacity-80 text-white"
+          }`}
+        />
+        <Sun
+          size={11}
+          className={`absolute right-[6px] transition-opacity duration-300 ${
+            isDark ? "opacity-70 text-amber-300" : "opacity-0"
+          }`}
+        />
+
+        {/* Sliding circular knob */}
+        <span
+          className={`
+            relative z-10 w-[18px] h-[18px] rounded-full bg-white shadow-sm
+            transform transition-transform duration-300 ease-out flex items-center justify-center
+            ${isDark ? "translate-x-0" : "translate-x-[20px]"}
+          `}
+        />
+      </button>
+      {showLabel && (
+        <span className="text-[13px] font-medium tracking-tight text-current">
+          {isDark ? "Dark" : "Light"}
         </span>
-        {showLabel && (
-          <span className="text-[13px] font-medium tracking-tight">
-            {isDark ? "Light Mode" : "Dark Mode"}
-          </span>
-        )}
-      </div>
-    </button>
+      )}
+    </div>
   );
 }

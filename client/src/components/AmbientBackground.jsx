@@ -2,7 +2,7 @@ export default function AmbientBackground() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-colors duration-500 bg-[#fbf9f5] dark:bg-[#0d0f12]"
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-colors duration-500 bg-transparent"
     >
       {/* ========================================================
           ABSTRACT ORANGE AMBIENT RADIAL GLOWS

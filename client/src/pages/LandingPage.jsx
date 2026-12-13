@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Sparkles,
@@ -6,40 +6,167 @@ import {
   MapPin,
   Calendar,
   CloudSun,
-  ShieldCheck,
   ArrowRight,
-  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   DollarSign,
-  Layers,
-  Heart,
   Star,
   Search,
-  Check,
-  Zap,
-  Clock,
-  Footprints,
-  Bus,
-  RefreshCw,
   Users,
   Quote,
-  Shield,
-  Award,
-  Cpu,
-  GitBranch,
-  Activity,
-  Sliders,
-  Terminal,
   Globe,
+  Menu,
+  X,
+  Check,
+  Phone,
+  Mail,
 } from "lucide-react";
 import indiaImage from "../assets/images/india.jpg";
 import ThemeToggle from "../components/ThemeToggle";
 import AmbientBackground from "../components/AmbientBackground";
+import { StarfieldCanvas, WaveLinesCanvas } from "../components/AmbientEffects";
+import { saveTripDraft } from "../services/tripDraftStorage";
 
 function LandingPage() {
   const navigate = useNavigate();
   const [destinationInput, setDestinationInput] = useState("");
-  const [activeFeatureTab, setActiveFeatureTab] = useState("ai"); // "ai", "routes", "weather", "budget"
-  const [destinationCategory, setDestinationCategory] = useState("all"); // "all", "international", "india"
+  const [heroStyle, setHeroStyle] = useState("Adventure");
+  const [heroDate, setHeroDate] = useState("");
+  const [heroTravelers, setHeroTravelers] = useState(2);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [heroParallax, setHeroParallax] = useState({ x: 0, y: 0 });
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
+  const [isDestPaused, setIsDestPaused] = useState(false);
+  const [activeReview, setActiveReview] = useState(0);
+  const [isReviewPaused, setIsReviewPaused] = useState(false);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+  const destScrollRef = useRef(null);
+  const footerRef = useRef(null);
+
+  const testimonials = [
+    {
+      name: "Rohan Verma",
+      role: "Solo Explorer • Paris",
+      quote:
+        "When a sudden downpour hit Day 3 near the Eiffel Tower, TravelGenie pushed a live advisory, relocated my afternoon to the Musée d'Orsay, and updated transit without missing a beat.",
+      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80",
+      rating: 5,
+    },
+    {
+      name: "Ananya Deshmukh",
+      role: "Group Organizer • Goa",
+      quote:
+        "Coordinating 6 friends with different budgets used to take 50 WhatsApp fights. With the group vote link, everyone upvoted beach clubs and seafood shacks in minutes.",
+      avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80",
+      rating: 5,
+    },
+    {
+      name: "Siddharth Joshi",
+      role: "Food & Culture • Tokyo",
+      quote:
+        "The budget planner suggested local food stalls and transit passes that saved us over ₹5,200—and stopped us from arriving at Tsukiji on a closed public holiday.",
+      avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80",
+      rating: 5,
+    },
+    {
+      name: "Meera Nair",
+      role: "Scenic Traveler • Kashmir",
+      quote:
+        "We chose a relaxed pace with minimal walking. The itinerary balanced morning Dal Lake shikaras with Gulmarg gondolas without ever feeling rushed.",
+      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
+      rating: 5,
+    },
+  ];
+
+  const heroSlides = [
+    {
+      name: "Vietnam",
+      subtitle: "Explore",
+      tagline: "Smart AI itineraries & safety at every stage of your journey",
+      image: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1920&q=85",
+    },
+    {
+      name: "Kashmir",
+      subtitle: "Discover",
+      tagline: "Real opening hours, scenic routes & budget-optimized travel plans",
+      image: "https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1920&q=85",
+    },
+    {
+      name: "Bali",
+      subtitle: "Experience",
+      tagline: "Personalized day-by-day schedules crafted in seconds",
+      image: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1920&q=85",
+    },
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 6500);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setFooterVisible(true);
+      },
+      { threshold: 0.12 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // Smooth, slow delta-time auto-scroll for Popular Destinations (pauses on hover/touch)
+  useEffect(() => {
+    const el = destScrollRef.current;
+    if (!el) return;
+    let rafId;
+    let lastTime = performance.now();
+    let carry = 0;
+
+    const step = (now) => {
+      const dt = Math.min(50, now - lastTime);
+      lastTime = now;
+
+      if (!isDestPaused && el) {
+        carry += (dt / 1000) * 24; // gentle 24px/sec glide
+        if (carry >= 1) {
+          const px = Math.floor(carry);
+          carry -= px;
+          el.scrollLeft += px;
+        }
+        const halfWidth = el.scrollWidth / 2;
+        if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
+          el.scrollLeft -= halfWidth;
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isDestPaused]);
+
+  // Auto-rotate testimonials every 4.5s (pauses on hover/touch)
+  useEffect(() => {
+    if (isReviewPaused) return;
+    const timer = setInterval(() => {
+      setActiveReview((prev) => (prev + 1) % testimonials.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [isReviewPaused, testimonials.length]);
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);
@@ -138,46 +265,62 @@ function LandingPage() {
     },
   ];
 
-  const filteredDestinations =
-    destinationCategory === "all"
-      ? popularDestinations
-      : popularDestinations.filter((d) => d.category === destinationCategory);
+  const filteredDestinations = popularDestinations;
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    const dest = destinationInput.trim();
-    if (!dest) {
-      navigate("/trips/new");
-      return;
-    }
+    const dest = destinationInput.trim() || heroSlides[activeSlide].name;
+    saveTripDraft({
+      destination: dest,
+      travelStyle: heroStyle,
+      travelers: Number(heroTravelers) || 2,
+      ...(heroDate ? { startDate: heroDate } : {}),
+    });
     navigate(`/trips/new?destination=${encodeURIComponent(dest)}`);
   };
 
+  const currentHero = heroSlides[activeSlide];
+
   return (
-    <div className="min-h-screen bg-[#fbf9f5] dark:bg-[#0d0f12] text-[#111827] dark:text-[#f8fafc] overflow-x-hidden selection:bg-[#ff573d]/20 selection:text-[#ff573d] transition-colors duration-300 relative">
+    <div className="min-h-screen bg-[#efe9df] dark:bg-black text-[#111827] dark:text-white overflow-x-hidden selection:bg-[#ff573d]/20 selection:text-[#ff573d] transition-colors duration-400 relative">
       {/* AMBIENT WARM BEIGE & ABSTRACT ORANGE GLOW */}
       <AmbientBackground />
 
       {/* ========================================================
-          NAVBAR
+          FLOATING PILL NAVBAR (SHINOVAX GLASS PILL + ORANGE ACCENT)
       ========================================================= */}
-      <header className="sticky top-0 z-50 bg-white/85 dark:bg-[#14171d]/85 backdrop-blur-md border-b border-[#eaeaea]/80 dark:border-[#222731]/80 transition-colors">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2">
+      <header className="fixed top-3 sm:top-4 left-0 right-0 z-50 px-3 sm:px-6 pointer-events-none">
+        <div
+          className={`pointer-events-auto max-w-[1320px] mx-auto px-4 sm:px-6 h-14 sm:h-16 rounded-full flex items-center justify-between gap-2 transition-all duration-300 backdrop-blur-xl border ${
+            isScrolled
+              ? "bg-white/90 dark:bg-[#0c0c0d]/90 border-black/10 dark:border-white/15 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.28)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.9)]"
+              : "bg-black/45 dark:bg-[#0c0c0d]/75 border-white/15 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.45)]"
+          }`}
+        >
           <div
             onClick={() => navigate("/")}
-            className="cursor-pointer text-[20px] sm:text-[26px] font-semibold tracking-[-0.5px] text-[#202020] dark:text-white flex items-center gap-2 shrink-0"
+            className={`cursor-pointer text-[18px] sm:text-[22px] font-bold tracking-[-0.5px] flex items-center gap-2 shrink-0 ${
+              isScrolled ? "text-[#111827] dark:text-white" : "text-white"
+            }`}
           >
+            <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#ff573d] to-[#ff8c42] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(255,87,61,0.45)]">
+              <Compass size={16} />
+            </span>
             <span>Travel<span className="font-normal text-[#ff573d]">Genie</span></span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-8 text-[15px] font-medium text-[#555] dark:text-[#94a3b8]">
+          <nav
+            className={`hidden md:flex items-center gap-7 text-[14px] font-medium ${
+              isScrolled ? "text-[#444] dark:text-[#9a9a9a]" : "text-white/85"
+            }`}
+          >
             <a
               href="#destinations"
               onClick={(e) => {
                 e.preventDefault();
                 scrollToSection("destinations");
               }}
-              className="hover:text-[#ff573d] dark:hover:text-[#ff573d] transition-colors"
+              className="hover:text-[#ff573d] dark:hover:text-white transition-colors"
             >
               Destinations
             </a>
@@ -187,19 +330,9 @@ function LandingPage() {
                 e.preventDefault();
                 scrollToSection("features");
               }}
-              className="hover:text-[#ff573d] dark:hover:text-[#ff573d] transition-colors"
+              className="hover:text-[#ff573d] dark:hover:text-white transition-colors"
             >
-              How It Works
-            </a>
-            <a
-              href="#architecture"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection("architecture");
-              }}
-              className="hover:text-[#ff573d] dark:hover:text-[#ff573d] transition-colors"
-            >
-              Engine Architecture
+              Why TravelGenie
             </a>
             <a
               href="#stories"
@@ -207,247 +340,430 @@ function LandingPage() {
                 e.preventDefault();
                 scrollToSection("stories");
               }}
-              className="hover:text-[#ff573d] dark:hover:text-[#ff573d] transition-colors"
+              className="hover:text-[#ff573d] dark:hover:text-white transition-colors"
             >
               Stories
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemeToggle />
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="whitespace-nowrap shrink-0 text-[13px] sm:text-[15px] font-medium text-[#333] dark:text-white hover:text-[#ff573d] transition px-2 sm:px-3 py-1.5 sm:py-2"
+              className={`hidden sm:inline-flex whitespace-nowrap shrink-0 text-[14px] font-medium transition px-2.5 py-1.5 ${
+                isScrolled
+                  ? "text-[#222] dark:text-[#e5e5e5] hover:text-[#ff573d]"
+                  : "text-white/90 hover:text-[#ff8c42]"
+              }`}
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={() => navigate("/register")}
-              className="whitespace-nowrap shrink-0 h-[36px] sm:h-[44px] md:h-[46px] px-3.5 sm:px-5 md:px-6 rounded-full bg-[#ff573d] text-white text-[13px] sm:text-[14px] md:text-[15px] font-medium hover:bg-[#f44d33] hover:shadow-[0_6px_20px_rgba(255,87,61,0.3)] active:scale-[0.98] transition shadow-xs flex items-center justify-center"
+              className="whitespace-nowrap shrink-0 h-[36px] sm:h-[40px] px-4 sm:px-5 rounded-full bg-[#ff573d] text-white text-[13px] sm:text-[14px] font-semibold hover:bg-[#f44d33] hover:-translate-y-[1px] hover:shadow-[0_8px_30px_-6px_rgba(255,87,61,0.65)] active:scale-[0.98] transition-all flex items-center justify-center"
             >
               Get Started<span className="hidden sm:inline">&nbsp;Free</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className={`md:hidden w-10 h-10 rounded-xl flex items-center justify-center border transition ${
+                isScrolled
+                  ? "bg-black/5 dark:bg-[#1e1e21] border-black/10 dark:border-white/15 text-[#111827] dark:text-white"
+                  : "bg-white/10 border-white/20 text-white"
+              }`}
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
       </header>
 
+      {/* MOBILE FULL-SCREEN DRAWER (01 - 04) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-40 bg-white/95 dark:bg-black/95 backdrop-blur-2xl flex flex-col justify-center px-8 space-y-6 md:hidden animate-fade-up">
+          {[
+            { num: "01", label: "Destinations", id: "destinations" },
+            { num: "02", label: "Why TravelGenie", id: "features" },
+            { num: "03", label: "Traveler Stories", id: "stories" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                scrollToSection(item.id);
+              }}
+              className="flex items-baseline gap-4 text-left group"
+            >
+              <span className="text-[13px] font-mono text-[#ff573d]">{item.num}</span>
+              <span className="text-[28px] font-bold text-[#111827] dark:text-white group-hover:text-[#ff573d] transition">
+                {item.label}
+              </span>
+            </button>
+          ))}
+          <div className="pt-6 border-t border-black/10 dark:border-white/10 flex gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate("/login");
+              }}
+              className="flex-1 h-12 rounded-full border border-black/15 dark:border-white/20 font-semibold text-[#111827] dark:text-white"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate("/register");
+              }}
+              className="flex-1 h-12 rounded-full bg-[#ff573d] text-white font-semibold"
+            >
+              Get Started
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ========================================================
-          HERO SECTION WITH AMBIENT GRADIENT & FLOATING SHOWCASE
+          HERO SECTION (TRAVLLA FULL-BLEED LAYOUT — ORANGE THEME + EFFECTS)
       ========================================================= */}
-      <section className="relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden">
-        {/* Ambient background glows */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[500px] bg-gradient-to-b from-[#ff8c42]/10 via-[#ff573d]/5 to-transparent blur-3xl pointer-events-none -z-10" />
-        <div className="absolute top-1/4 right-0 w-[450px] h-[450px] bg-gradient-to-bl from-amber-200/20 to-transparent blur-3xl pointer-events-none -z-10" />
+      <section
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width - 0.5) * 18;
+          const y = ((e.clientY - rect.top) / rect.height - 0.5) * 14;
+          setHeroParallax({ x, y });
+        }}
+        onMouseLeave={() => setHeroParallax({ x: 0, y: 0 })}
+        className="relative min-h-[600px] sm:min-h-[660px] lg:min-h-[700px] flex items-center pt-20 pb-28 overflow-hidden"
+      >
+        {/* Full-bleed nature/waterfall background with Ken Burns slow zoom */}
+        <img
+          src={currentHero.image}
+          alt={currentHero.name}
+          className="absolute inset-0 w-full h-full object-cover animate-hero-kenburns transition-opacity duration-1000"
+        />
+        {/* Warm charcoal gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0a0807]/90 via-[#140e0b]/55 to-[#0a0807]/80 dark:from-black/90 dark:via-black/55 dark:to-black/85" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0807]/90 via-transparent to-[#0a0807]/50 dark:from-black/95 dark:to-black/55" />
 
-        <div className="max-w-[1350px] mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            {/* LEFT HERO TEXT & SEARCH */}
-            <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#eaeaea] shadow-xs text-[13px] font-semibold text-[#ff573d]">
-                <Sparkles size={15} />
-                <span>Next-Generation Personalized Travel Intelligence</span>
-              </div>
+        {/* ShinovaX-style Starfield */}
+        <StarfieldCanvas className="absolute inset-0 w-full h-full z-[1] opacity-80" count={140} />
 
-              <h1 className="text-[46px] sm:text-[56px] md:text-[66px] font-extrabold tracking-[-2px] text-[#202020] dark:text-white leading-[1.05]">
-                Plan less. <br />
-                <span className="bg-gradient-to-r from-[#ff573d] via-[#ff743d] to-[#ff8c42] bg-clip-text text-transparent">
-                  Travel better.
-                </span>
-              </h1>
+        {/* Animated mist & atmospheric rain streaks (matching Travlla hero effect) */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute -bottom-10 left-0 right-0 h-56 bg-gradient-to-t from-white/15 via-white/5 to-transparent blur-2xl animate-hero-mist" />
+          {[
+            { left: "10%", delay: "0s", dur: "1.6s" },
+            { left: "22%", delay: "0.4s", dur: "1.4s" },
+            { left: "34%", delay: "0.9s", dur: "1.8s" },
+            { left: "48%", delay: "0.2s", dur: "1.5s" },
+            { left: "61%", delay: "0.7s", dur: "1.7s" },
+            { left: "73%", delay: "0.1s", dur: "1.35s" },
+            { left: "84%", delay: "0.6s", dur: "1.65s" },
+            { left: "92%", delay: "1.0s", dur: "1.5s" },
+          ].map((drop, i) => (
+            <span
+              key={i}
+              className="absolute top-0 w-[1px] h-16 bg-gradient-to-b from-transparent via-white/35 to-transparent"
+              style={{
+                left: drop.left,
+                animation: `heroRainFall ${drop.dur} linear ${drop.delay} infinite`,
+              }}
+            />
+          ))}
+        </div>
 
-              <p className="text-[17px] md:text-[19px] text-[#555] dark:text-[#94a3b8] max-w-[540px] font-normal leading-relaxed mx-auto lg:mx-0">
-                The smart itinerary companion that understands your natural preferences, solves real opening hours, computes geographic routes, and optimizes your budget.
-              </p>
+        {/* Floating travel accent badge (gentle bob + mouse parallax) */}
+        <div
+          className="hidden lg:flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-2xl absolute right-20 top-32 z-20 pointer-events-none transition-transform duration-300"
+          style={{
+            transform: `translate3d(${-heroParallax.x * 0.8}px, ${-heroParallax.y * 0.8}px, 0)`,
+          }}
+        >
+          <span className="w-8 h-8 rounded-xl bg-[#ff573d] flex items-center justify-center animate-float-gentle">
+            <Sparkles size={16} />
+          </span>
+          <div className="text-left">
+            <p className="text-[12px] font-bold leading-tight">AI Route Verified</p>
+            <p className="text-[10px] text-white/75">Real Hours & Transit</p>
+          </div>
+        </div>
 
-              {/* SEARCH INPUT BAR */}
-              <form
-                onSubmit={handleSearchSubmit}
-                className="pt-2 max-w-[520px] mx-auto lg:mx-0"
+        {/* Right-edge floating INFO tab */}
+        <button
+          type="button"
+          onClick={() => scrollToSection("features")}
+          className="hidden sm:flex fixed right-0 top-1/2 -translate-y-1/2 z-40 bg-[#ff573d] hover:bg-[#f44d33] text-white text-[11px] font-bold tracking-[2px] px-2 py-4 rounded-l-lg shadow-lg transition"
+          style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}
+        >
+          INFO
+        </button>
+
+        <div className="relative z-10 max-w-[1320px] w-full mx-auto px-6">
+          <div className="flex items-center justify-between gap-8">
+            <div
+              key={currentHero.name}
+              className="max-w-[660px] space-y-5 transition-transform duration-300"
+              style={{
+                transform: `translate3d(${heroParallax.x * 0.35}px, ${heroParallax.y * 0.35}px, 0)`,
+              }}
+            >
+            <p
+              className="text-[28px] sm:text-[36px] text-[#ff8c42] italic leading-none tracking-wide animate-fade-up"
+              style={{ fontFamily: "'Caveat', cursive", animationDelay: "0.05s" }}
+            >
+              {currentHero.subtitle}
+            </p>
+
+            <h1
+              className="text-[64px] sm:text-[86px] md:text-[104px] font-bold text-white leading-[0.95] drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] animate-fade-up"
+              style={{ fontFamily: "'Caveat', cursive", animationDelay: "0.15s" }}
+            >
+              {currentHero.name}
+            </h1>
+
+            <p
+              className="text-[16px] sm:text-[18px] text-white/90 font-medium max-w-[520px] leading-relaxed animate-fade-up"
+              style={{ animationDelay: "0.25s" }}
+            >
+              {currentHero.tagline}
+            </p>
+
+            <div className="pt-2 animate-fade-up" style={{ animationDelay: "0.35s" }}>
+              <button
+                type="button"
+                onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(currentHero.name)}`)}
+                className="h-[48px] px-7 rounded-full bg-[#ff573d] hover:bg-[#f44d33] text-white text-[15px] font-semibold inline-flex items-center gap-2 shadow-[0_10px_28px_rgba(255,87,61,0.35)] hover:scale-[1.03] active:scale-[0.98] transition"
               >
-                <div className="p-2 rounded-full bg-white dark:bg-[#181c24] border border-[#d8d8d8] dark:border-[#2b313d] shadow-[0_8px_30px_rgba(0,0,0,0.06)] focus-within:border-[#ff573d] focus-within:ring-2 focus-within:ring-[#ff573d]/15 flex items-center transition">
-                  <div className="pl-4 pr-2 text-[#777]">
-                    <MapPin size={20} className="text-[#ff573d]" />
-                  </div>
-                  <input
-                    type="text"
-                    value={destinationInput}
-                    onChange={(e) => setDestinationInput(e.target.value)}
-                    placeholder="Where do you want to go? (e.g. Paris, Bali, Goa)"
-                    className="flex-1 bg-transparent text-[15px] text-[#202020] dark:text-white outline-none placeholder:text-[#999] dark:placeholder:text-[#64748b]"
-                  />
-                  <button
-                    type="submit"
-                    className="h-[46px] px-6 rounded-full bg-[#ff573d] text-white text-[14px] font-semibold flex items-center gap-1.5 hover:bg-[#f44d33] transition shrink-0"
-                  >
-                    <span>Plan Trip</span>
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-
-                {/* POPULAR CHIPS */}
-                <div className="flex flex-wrap items-center gap-2 pt-3 justify-center lg:justify-start">
-                  <span className="text-[12px] text-[#777] dark:text-[#94a3b8] font-medium">Popular:</span>
-                  {["Paris", "Bali", "Tokyo", "Goa", "Kashmir"].map((dest) => (
-                    <button
-                      key={dest}
-                      type="button"
-                      onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(dest)}`)}
-                      className="text-[12px] px-3 py-0.5 rounded-full bg-white dark:bg-[#181c24] border border-[#e5e5e5] dark:border-[#2b313d] text-[#555] dark:text-[#cbd5e1] hover:border-[#ff573d] hover:text-[#ff573d] transition"
-                    >
-                      {dest}
-                    </button>
-                  ))}
-                </div>
-              </form>
-
-              {/* TRUST BADGES */}
-              <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-[13px] text-[#666] dark:text-[#94a3b8]">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  <span>Deterministic Feasibility Engine</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  <span>Real Opening Hours Verified</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  <span>1-Click Weather Replanning</span>
-                </div>
-              </div>
+                <span>Plan Your Trip</span>
+                <ArrowRight size={17} />
+              </button>
             </div>
 
-            {/* RIGHT HERO LAYERED SHOWCASE WITH FLOATING WIDGETS */}
-            <div className="lg:col-span-6 relative">
-              {/* Floating Badge Top Right */}
-              <div className="absolute -top-4 -right-4 z-20 hidden sm:flex items-center gap-2.5 p-3 px-4 rounded-2xl bg-white/95 dark:bg-[#1f242d]/95 backdrop-blur-md border border-[#eaeaea] dark:border-[#2b313d] shadow-xl">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Check size={16} strokeWidth={2.5} />
-                </div>
-                <div>
-                  <p className="text-[12px] font-bold text-[#202020] dark:text-white">99% Interest Match</p>
-                  <p className="text-[10px] text-[#777] dark:text-[#94a3b8]">Sightseeing & Photography</p>
-                </div>
+            {/* Slide switcher dots */}
+            <div className="pt-4 flex items-center gap-2">
+              {heroSlides.map((slide, idx) => (
+                <button
+                  key={slide.name}
+                  type="button"
+                  onClick={() => setActiveSlide(idx)}
+                  className={`h-2 rounded-full transition-all ${
+                    idx === activeSlide ? "w-8 bg-[#ff573d]" : "w-2 bg-white/40 hover:bg-white/70"
+                  }`}
+                  aria-label={`Show ${slide.name}`}
+                />
+              ))}
+            </div>
+          </div>
+
+            {/* Floating travel accent badge aligned to right of 1320px container */}
+            <div
+              className="hidden lg:flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-2xl pointer-events-none transition-transform duration-300 shrink-0"
+              style={{
+                transform: `translate3d(${-heroParallax.x * 0.8}px, ${heroParallax.y * 0.8}px, 0)`,
+              }}
+            >
+              <span className="w-9 h-9 rounded-xl bg-[#ff573d] flex items-center justify-center animate-float-gentle">
+                <Sparkles size={17} />
+              </span>
+              <div className="text-left">
+                <p className="text-[12.5px] font-bold leading-tight">AI Route Verified</p>
+                <p className="text-[11px] text-white/75">Real Hours & Transit</p>
               </div>
+            </div>
+          </div>
 
-              {/* Floating Badge Bottom Left */}
-              <div className="absolute -bottom-6 -left-6 z-20 hidden sm:flex items-center gap-3 p-3.5 px-5 rounded-2xl bg-[#202020] dark:bg-[#1a1e24] text-white border border-transparent dark:border-[#2b313d] shadow-2xl">
-                <div className="w-9 h-9 rounded-xl bg-[#ff573d] text-white flex items-center justify-center shrink-0">
-                  <Sparkles size={18} />
-                </div>
-                <div>
-                  <p className="text-[13px] font-bold">Saved ₹2,400</p>
-                  <p className="text-[11px] text-white/70">With Smart Transit Optimizer</p>
-                </div>
-              </div>
-
-              {/* MAIN HERO CARD CONTAINER */}
-              <div className="relative rounded-[36px] bg-white dark:bg-[#181c24] p-4 sm:p-5 shadow-[0_20px_60px_rgba(0,0,0,0.08)] border border-[#eaeaea] dark:border-[#2b313d]">
-                {/* CARD HEADER IMAGE */}
-                <div className="relative h-[240px] rounded-[26px] overflow-hidden">
-                  <img
-                    src="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1200&q=80"
-                    alt="Paris, France"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-
-                  <div className="absolute top-4 left-4 flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider bg-[#ff573d] text-white px-3 py-1 rounded-full shadow-xs">
-                      Live AI Itinerary
-                    </span>
-                    <span className="text-[11px] font-medium bg-black/40 text-white px-2.5 py-1 rounded-full backdrop-blur-md">
-                      Day 1 of 4
-                    </span>
-                  </div>
-
-                  <div className="absolute bottom-4 left-5 text-white">
-                    <h3 className="text-[24px] font-bold">Paris Spring Discovery</h3>
-                    <p className="text-[13px] text-white/80">
-                      Relaxed Pace • Low Walking • French Gastronomy
-                    </p>
-                  </div>
-                </div>
-
-                {/* TIMELINE ACTIVITIES */}
-                <div className="p-3 space-y-3 pt-4">
-                  {/* STOP 1 */}
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-[#fafafa] dark:bg-[#1f242d] border border-[#eee] dark:border-[#2b313d]">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#14171d] border border-[#eee] dark:border-[#2b313d] flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[13px] font-bold text-[#ff573d]">09:00</span>
-                        <span className="text-[10px] text-[#888] dark:text-[#777]">Start</span>
-                      </div>
-                      <div>
-                        <h4 className="text-[14px] font-bold text-[#202020] dark:text-white">Eiffel Tower & Champ de Mars</h4>
-                        <p className="text-[12px] text-[#777] dark:text-[#94a3b8]">Attraction • 120 min • 4.8★</p>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full">
-                      99% Match
-                    </span>
-                  </div>
-
-                  {/* TRANSIT */}
-                  <div className="flex items-center gap-2 pl-8 text-[12px] text-[#777] dark:text-[#94a3b8]">
-                    <Footprints size={14} className="text-emerald-600" />
-                    <span>15 min scenic walk • 0.9 km</span>
-                  </div>
-
-                  {/* STOP 2 */}
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-[#fafafa] dark:bg-[#1f242d] border border-[#eee] dark:border-[#2b313d]">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#14171d] border border-[#eee] dark:border-[#2b313d] flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[13px] font-bold text-[#ff573d]">12:15</span>
-                        <span className="text-[10px] text-[#888] dark:text-[#777]">Lunch</span>
-                      </div>
-                      <div>
-                        <h4 className="text-[14px] font-bold text-[#202020] dark:text-white">Le Marais Artisan Bistro</h4>
-                        <p className="text-[12px] text-[#777] dark:text-[#94a3b8]">Dining • French Cuisine • Fits Daily Budget</p>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/40 px-2.5 py-1 rounded-full">
-                      Curated
-                    </span>
-                  </div>
-                </div>
-              </div>
+          {/* Bottom-right FOLLOW US bar aligned inside container */}
+          <div className="hidden md:flex items-center gap-4 justify-end pt-6 text-white/85 text-[12px] font-semibold tracking-[2px]">
+            <span>FOLLOW US</span>
+            <span className="w-12 h-[1px] bg-white/45" />
+            <div className="flex items-center gap-3 text-white">
+              <a href="#destinations" onClick={(e) => { e.preventDefault(); scrollToSection("destinations"); }} className="hover:text-[#ff573d] transition" aria-label="Explore">
+                <Globe size={15} />
+              </a>
+              <a href="#features" onClick={(e) => { e.preventDefault(); scrollToSection("features"); }} className="hover:text-[#ff573d] transition" aria-label="Features">
+                <Compass size={15} />
+              </a>
+              <a href="#stories" onClick={(e) => { e.preventDefault(); scrollToSection("stories"); }} className="hover:text-[#ff573d] transition" aria-label="Community">
+                <Users size={15} />
+              </a>
             </div>
           </div>
         </div>
       </section>
+
+      {/* ========================================================
+          OVERLAPPING TRAVLLA-STYLE 5-COLUMN SEARCH / FILTER BAR
+      ========================================================= */}
+      <div className="relative z-30 max-w-[1320px] mx-auto px-6 -mt-14 mb-10">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="bg-white dark:bg-[#14171d] rounded-2xl border border-[#eaeaea] dark:border-[#242a35] shadow-[0_20px_50px_rgba(0,0,0,0.12)] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-center"
+        >
+          {/* Location */}
+          <div className="lg:col-span-3 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#faf7f2] dark:bg-[#1a1f28] border border-transparent focus-within:border-[#ff573d] transition">
+            <MapPin size={20} className="text-[#ff573d] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
+                Location
+              </label>
+              <input
+                type="text"
+                list="travlla-destinations"
+                value={destinationInput}
+                onChange={(e) => setDestinationInput(e.target.value)}
+                placeholder="e.g. Delhi, Goa, Paris"
+                className="w-full bg-transparent text-[14px] font-semibold text-[#111827] dark:text-white outline-none placeholder:text-[#94a3b8] placeholder:font-normal"
+              />
+              <datalist id="travlla-destinations">
+                <option value="Paris" />
+                <option value="Goa" />
+                <option value="Delhi" />
+                <option value="Jaipur" />
+                <option value="Manali" />
+                <option value="Kashmir" />
+                <option value="Bali" />
+                <option value="Tokyo" />
+                <option value="Dubai" />
+                <option value="Vietnam" />
+              </datalist>
+            </div>
+          </div>
+
+          {/* Activity Type */}
+          <div className="lg:col-span-3 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#faf7f2] dark:bg-[#1a1f28] border border-transparent focus-within:border-[#ff573d] transition">
+            <Compass size={20} className="text-[#ff573d] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
+                Activity Type
+              </label>
+              <select
+                value={heroStyle}
+                onChange={(e) => setHeroStyle(e.target.value)}
+                className="w-full bg-transparent text-[14px] font-semibold text-[#111827] dark:text-white outline-none cursor-pointer"
+              >
+                <option value="Adventure" className="dark:bg-[#14171d]">Adventure</option>
+                <option value="Balanced" className="dark:bg-[#14171d]">Balanced</option>
+                <option value="Relaxed" className="dark:bg-[#14171d]">Relaxed</option>
+                <option value="Packed" className="dark:bg-[#14171d]">Packed</option>
+                <option value="Luxury" className="dark:bg-[#14171d]">Luxury</option>
+                <option value="Budget" className="dark:bg-[#14171d]">Budget</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Date */}
+          <div className="lg:col-span-2 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#faf7f2] dark:bg-[#1a1f28] border border-transparent focus-within:border-[#ff573d] transition">
+            <Calendar size={20} className="text-[#ff573d] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
+                Date
+              </label>
+              <input
+                type="date"
+                value={heroDate}
+                onChange={(e) => setHeroDate(e.target.value)}
+                className="w-full bg-transparent text-[13px] font-semibold text-[#111827] dark:text-white outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Travelers */}
+          <div className="lg:col-span-2 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#faf7f2] dark:bg-[#1a1f28] border border-transparent focus-within:border-[#ff573d] transition">
+            <Users size={20} className="text-[#ff573d] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
+                Guests
+              </label>
+              <select
+                value={heroTravelers}
+                onChange={(e) => setHeroTravelers(Number(e.target.value))}
+                className="w-full bg-transparent text-[14px] font-semibold text-[#111827] dark:text-white outline-none cursor-pointer"
+              >
+                {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                  <option key={n} value={n} className="dark:bg-[#14171d]">
+                    {n} {n === 1 ? "Guest" : "Guests"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Submit */}
+          <div className="lg:col-span-2 sm:col-span-2">
+            <button
+              type="submit"
+              className="w-full h-[54px] rounded-xl bg-[#ff573d] hover:bg-[#f44d33] text-white text-[15px] font-semibold flex items-center justify-center gap-2 shadow-md hover:shadow-[0_8px_24px_rgba(255,87,61,0.35)] transition"
+            >
+              <Search size={17} />
+              <span>Plan Trip</span>
+            </button>
+          </div>
+        </form>
+      </div>
 
       {/* ========================================================
           METRICS & TRUST TICKER
       ========================================================= */}
-      <section className="py-8 bg-white/80 dark:bg-[#14171d]/80 backdrop-blur-md border-y border-[#eaeaea] dark:border-[#222731]">
-        <div className="max-w-[1300px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+      <section className="py-8 bg-[#f6f2eb]/90 dark:bg-[#0c0c0d] backdrop-blur-md border-y border-[#dfd7ca] dark:border-white/10">
+        <div className="max-w-[1320px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           <div className="space-y-1">
             <h3 className="text-[32px] md:text-[38px] font-black text-[#202020] dark:text-white">18,400+</h3>
-            <p className="text-[13px] text-[#777] dark:text-[#94a3b8] font-medium">Itineraries Generated</p>
+            <p className="text-[13px] text-[#777] dark:text-[#9a9a9a] font-medium">Itineraries Generated</p>
           </div>
           <div className="space-y-1">
             <h3 className="text-[32px] md:text-[38px] font-black text-[#ff573d]">0.8s</h3>
-            <p className="text-[13px] text-[#777] dark:text-[#94a3b8] font-medium">Optimization Engine Speed</p>
+            <p className="text-[13px] text-[#777] dark:text-[#9a9a9a] font-medium">Optimization Engine Speed</p>
           </div>
           <div className="space-y-1">
             <h3 className="text-[32px] md:text-[38px] font-black text-[#202020] dark:text-white">100%</h3>
-            <p className="text-[13px] text-[#777] dark:text-[#94a3b8] font-medium">Opening Hours Feasibility</p>
+            <p className="text-[13px] text-[#777] dark:text-[#9a9a9a] font-medium">Opening Hours Feasibility</p>
           </div>
           <div className="space-y-1">
             <h3 className="text-[32px] md:text-[38px] font-black text-emerald-600 dark:text-emerald-400">4.9 / 5</h3>
-            <p className="text-[13px] text-[#777] dark:text-[#94a3b8] font-medium">Traveler Satisfaction Score</p>
+            <p className="text-[13px] text-[#777] dark:text-[#9a9a9a] font-medium">Traveler Satisfaction Score</p>
           </div>
         </div>
       </section>
 
       {/* ========================================================
+          EDGE-MASKED INFINITE MARQUEE (SEAMLESS NEVER-ENDING LOOP)
+      ========================================================= */}
+      <div className="py-4 bg-[#e8e1d5] dark:bg-[#050506] border-b border-[#dfd7ca] dark:border-white/10 overflow-hidden tg-marquee-mask relative z-10">
+        <div className="tg-marquee-track items-center text-[13px] font-semibold uppercase tracking-[2px] text-[#666] dark:text-[#9a9a9a]">
+          {[0, 1].map((half) => (
+            <div key={half} className="flex items-center gap-10 pr-10 shrink-0">
+              {[
+                "Paris", "Goa", "Tokyo", "Kashmir", "Bali", "Delhi", "Jaipur", "Manali", "Dubai", "Vietnam",
+                "Paris", "Goa", "Tokyo", "Kashmir", "Bali", "Delhi", "Jaipur", "Manali", "Dubai", "Vietnam",
+              ].map((city, i) => (
+                <button
+                  key={`${half}-${i}`}
+                  type="button"
+                  onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(city)}`)}
+                  className="flex items-center gap-3 hover:text-[#ff573d] dark:hover:text-white transition shrink-0 whitespace-nowrap"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#ff573d]" />
+                  <span>{city}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ========================================================
           TRENDING DESTINATIONS GALLERY
       ========================================================= */}
-      <section id="destinations" className="py-20 md:py-28 scroll-mt-28 relative">
-        <div className="max-w-[1350px] mx-auto px-6 space-y-12">
+      <section id="destinations" className="py-20 md:py-24 scroll-mt-28 relative z-10">
+        <div className="max-w-[1320px] mx-auto px-6 space-y-10">
           {/* Centered Heading with Badge & Filter Controls */}
           <div className="text-center max-w-[780px] mx-auto space-y-4">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#ff573d]/10 dark:bg-[#ff573d]/20 border border-[#ff573d]/30 text-[#ff573d] text-[12px] font-bold uppercase tracking-wider shadow-xs">
@@ -462,54 +778,32 @@ function LandingPage() {
             <p className="text-[16px] md:text-[17px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
               Handpicked world destinations with pre-verified local attractions, verified opening hours, and optimized day-by-day routes.
             </p>
-
-            {/* Category Filter Pills & Explore All */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
-              {[
-                { id: "all", label: "All Places (6)" },
-                { id: "international", label: "International (4)" },
-                { id: "india", label: "Incredible India (2)" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setDestinationCategory(tab.id)}
-                  className={`
-                    px-4 py-2 rounded-full text-[13px] font-semibold transition-all duration-200 border
-                    ${
-                      destinationCategory === tab.id
-                        ? "bg-[#ff573d] border-[#ff573d] text-white shadow-[0_4px_15px_rgba(255,87,61,0.3)] scale-105"
-                        : "bg-white dark:bg-[#1a202c] border-[#e2dcce] dark:border-[#2d3748] text-[#555] dark:text-[#cbd5e1] hover:border-[#ff573d]/50 hover:text-[#ff573d]"
-                    }
-                  `}
-                >
-                  {tab.label}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => navigate("/dashboard")}
-                className="px-4 py-2 rounded-full text-[13px] font-semibold bg-[#faf7f2] dark:bg-[#151a23] border border-[#e2dcce] dark:border-[#2d3748] text-[#ff573d] hover:border-[#ff573d] transition flex items-center gap-1.5"
-              >
-                <span>View All 85+ Places</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
           </div>
 
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredDestinations.map((dest) => (
+          {/* Horizontal Auto-Scrolling & Manually Scrollable Cards (No Visible Scrollbar) */}
+          <div
+            ref={destScrollRef}
+            onMouseEnter={() => setIsDestPaused(true)}
+            onMouseLeave={() => setIsDestPaused(false)}
+            onTouchStart={() => setIsDestPaused(true)}
+            onTouchEnd={() => setIsDestPaused(false)}
+            className="no-scrollbar flex gap-6 overflow-x-auto pb-4"
+          >
+            {[...filteredDestinations, ...filteredDestinations].map((dest, idx) => (
               <div
-                key={dest.name}
+                key={`${dest.name}-${idx}`}
                 onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(dest.name)}`)}
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                  e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+                }}
                 className="
-                  cursor-pointer group rounded-[28px]
-                  bg-white dark:bg-[#18202c]
-                  border-2 border-[#e6e1d6] dark:border-[#2d3748]
-                  shadow-[0_8px_24px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]
-                  hover:shadow-[0_20px_45px_rgba(255,87,61,0.18)] dark:hover:border-[#ff573d]/60
+                  tg-spotlight-card cursor-pointer group rounded-[24px] shrink-0 w-[300px] sm:w-[340px] md:w-[370px] snap-start
+                  bg-[#f6f2eb] dark:bg-[#0c0c0d]
+                  border border-[#dcd3c5] dark:border-white/10
+                  shadow-[0_8px_24px_rgba(0,0,0,0.06)] dark:shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]
+                  hover:shadow-[0_20px_45px_rgba(255,87,61,0.18)] dark:hover:border-white/25
                   hover:-translate-y-2 transition-all duration-300
                   flex flex-col overflow-hidden
                 "
@@ -547,7 +841,7 @@ function LandingPage() {
                 </div>
 
                 {/* CARD BODY CONTENT */}
-                <div className="p-6 flex-1 flex flex-col justify-between space-y-4 bg-white dark:bg-[#18202c]">
+                <div className="p-6 flex-1 flex flex-col justify-between space-y-4 bg-[#f6f2eb] dark:bg-[#0c0c0d]">
                   {/* Tagline */}
                   <p className="text-[14px] text-[#4a5568] dark:text-[#cbd5e1] font-medium leading-relaxed">
                     {dest.tagline}
@@ -596,732 +890,615 @@ function LandingPage() {
       </section>
 
       {/* ========================================================
-          INTERACTIVE ENGINE SIMULATOR (FEATURE PLAYGROUND)
+          1. WE RECOMMEND BEAUTIFUL DESTINATIONS EVERY MONTH (TRAVLLA)
       ========================================================= */}
-      <section id="features" className="py-24 bg-white/80 dark:bg-[#14171d]/80 backdrop-blur-md border-y border-[#eaeaea] dark:border-[#222731] scroll-mt-20">
-        <div className="max-w-[1300px] mx-auto px-6 space-y-14">
-          <div className="text-center max-w-[700px] mx-auto space-y-3">
-            <span className="text-[13px] font-bold uppercase tracking-wider text-[#ff573d]">
-              Interactive Architecture
-            </span>
-            <h2 className="text-[34px] md:text-[44px] font-bold text-[#202020] dark:text-white tracking-[-1px]">
-              See the TravelGenie Engine in Action
+      <section className="relative z-10 py-20 bg-[#f6f2eb] dark:bg-[#08080a] border-y border-[#dfd7ca] dark:border-white/10 overflow-hidden">
+        <div className="max-w-[1320px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          {/* Left copy + support + CTA */}
+          <div className="lg:col-span-6 space-y-6">
+            <h2 className="text-[34px] sm:text-[44px] font-black text-[#1a1a1a] dark:text-white leading-[1.15] tracking-tight">
+              We <span className="text-[#ff573d]">Recommend</span> Beautiful Destinations Every Month
             </h2>
-            <p className="text-[#666] dark:text-[#94a3b8] text-[16px]">
-              Explore how probabilistic AI understanding bridges with deterministic scheduling algorithms.
+            <p className="text-[15.5px] text-[#555] dark:text-[#9a9a9a] leading-relaxed max-w-[540px]">
+              TravelGenie curates unforgettable itineraries tailored to your pace, budget, and interests—bringing together hidden local gems, scenic routes, and authentic dining.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center pt-2">
+              <div className="sm:col-span-4 rounded-2xl bg-[#1a1512] dark:bg-[#151517] text-white p-6 text-center shadow-lg border border-white/10">
+                <p className="text-[30px] font-black text-[#ff8c42] leading-none">24/7</p>
+                <p className="text-[13px] font-semibold mt-2 text-white/90">Smart Trip<br />Support</p>
+              </div>
+              <div className="sm:col-span-8 space-y-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-11 h-11 rounded-full bg-[#ff573d]/15 border border-[#ff573d]/30 text-[#ff573d] flex items-center justify-center shrink-0">
+                    <Compass size={20} />
+                  </div>
+                  <div>
+                    <h4 className="text-[15px] font-bold text-[#1a1a1a] dark:text-white">Trusted Travel Guide</h4>
+                    <p className="text-[13px] text-[#555] dark:text-[#9a9a9a]">Verified local attractions, opening hours, and neighborhood food stalls.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3.5">
+                  <div className="w-11 h-11 rounded-full bg-[#ff8c42]/15 border border-[#ff8c42]/30 text-[#ff8c42] flex items-center justify-center shrink-0">
+                    <Globe size={20} />
+                  </div>
+                  <div>
+                    <h4 className="text-[15px] font-bold text-[#1a1a1a] dark:text-white">Mission & Vision</h4>
+                    <p className="text-[13px] text-[#555] dark:text-[#9a9a9a]">Helping travelers explore more with zero planning stress and smarter budgets.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 flex flex-wrap items-center gap-6">
+              <button
+                type="button"
+                onClick={() => navigate("/trips/new")}
+                className="h-[48px] px-7 rounded-full bg-[#ff573d] hover:bg-[#f44d33] text-white text-[14px] font-bold shadow-[0_8px_24px_rgba(255,87,61,0.35)] hover:-translate-y-0.5 transition flex items-center gap-2"
+              >
+                <span>Discover More</span>
+                <ArrowRight size={16} />
+              </button>
+              <div className="flex items-center gap-3">
+                <div className="flex -space-x-2.5">
+                  {testimonials.slice(0, 3).map((t) => (
+                    <img
+                      key={t.name}
+                      src={t.avatar}
+                      alt={t.name}
+                      className="w-9 h-9 rounded-full object-cover border-2 border-[#f6f2eb] dark:border-[#08080a]"
+                    />
+                  ))}
+                </div>
+                <div>
+                  <p className="text-[15px] font-black text-[#1a1a1a] dark:text-white leading-none">3.5k+</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#666] dark:text-[#9a9a9a]">Happy Travelers</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right circular mountain frame + floating experience badge */}
+          <div className="lg:col-span-6 relative flex items-center justify-center">
+            <div className="relative w-[290px] h-[290px] sm:w-[370px] sm:h-[370px] rounded-full p-3 bg-white dark:bg-[#151517] shadow-2xl border border-[#e2dad0] dark:border-white/10">
+              <img
+                src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
+                alt="Mountain Explorer"
+                className="w-full h-full object-cover rounded-full"
+              />
+              {/* Floating 85+ Destinations badge */}
+              <div className="absolute -top-4 -right-4 sm:-right-8 bg-white dark:bg-[#151517] border border-[#e5dfd4] dark:border-white/15 rounded-2xl px-4 py-3 shadow-xl flex items-center gap-3 animate-float-gentle">
+                <span className="text-[32px] font-black text-[#ff573d] leading-none">85+</span>
+                <span className="text-[12px] font-bold text-[#1a1a1a] dark:text-white leading-tight">
+                  Curated<br />Destinations
+                </span>
+              </div>
+              {/* Floating explorer inset */}
+              <div className="hidden sm:flex items-center gap-2.5 absolute -bottom-4 -left-6 bg-[#1a1512] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-white/15">
+                <Sparkles size={16} className="text-[#ff8c42]" />
+                <span className="text-[12px] font-bold">Instant Day-by-Day Plans</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          2. WE OFFER BEST SERVICES (TRAVLLA STEP-RIBBON CARDS)
+      ========================================================= */}
+      <section id="features" className="relative z-10 py-20 bg-[#e6dcd0] dark:bg-[#050506] text-[#1a1a1a] dark:text-white border-y border-[#d6c9b8] dark:border-white/10 scroll-mt-20 overflow-hidden tg-dotted-grid transition-colors">
+        <WaveLinesCanvas className="absolute inset-0 w-full h-full opacity-90" lines={12} />
+        <div className="relative z-10 max-w-[1320px] mx-auto px-6 space-y-12">
+          <div className="text-center max-w-[680px] mx-auto space-y-3">
+            <h2 className="text-[34px] sm:text-[44px] font-black leading-tight">
+              We offer Best <span className="text-[#ff573d]">Services</span>
+            </h2>
+            <p className="text-[15px] text-[#4a443d] dark:text-white/75 leading-relaxed">
+              Plan smarter from start to finish with curated stops, budget protection, and live adaptability wherever you travel.
             </p>
           </div>
 
-          {/* SIMULATOR TABS */}
-          <div className="flex items-center justify-center gap-2 overflow-x-auto pb-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
             {[
-              { id: "ai", label: "1. Natural AI Understanding" },
-              { id: "routes", label: "2. Route & Opening Hours" },
-              { id: "weather", label: "3. Weather Replanning" },
-              { id: "budget", label: "4. Budget Optimizer" },
-            ].map((tab) => (
+              {
+                step: "01",
+                title: "Exclusive Trip",
+                desc: "Every itinerary is personalized around your travel style, food preferences, and daily rhythm.",
+                icon: Compass,
+                accent: "bg-[#ff573d]",
+              },
+              {
+                step: "02",
+                title: "Easy Planning",
+                desc: "Go from destination idea to a complete multi-day schedule with map routes in seconds.",
+                icon: Calendar,
+                accent: "bg-[#ff8c42]",
+              },
+              {
+                step: "03",
+                title: "Smart Travel Guide",
+                desc: "Built-in local dining recommendations, weather backups, and group expense tracking.",
+                icon: Users,
+                accent: "bg-amber-500",
+              },
+            ].map((srv) => {
+              const Icon = srv.icon;
+              return (
+                <div
+                  key={srv.step}
+                  onMouseMove={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+                  }}
+                  className="tg-spotlight-card relative bg-[#f8f4ed] dark:bg-[#0c0c0d] text-[#1a1a1a] dark:text-white rounded-tl-[36px] rounded-br-[36px] rounded-tr-2xl rounded-bl-2xl p-8 pb-12 border border-[#d6c9b8] dark:border-white/10 shadow-xl hover:-translate-y-1.5 transition-all duration-300 text-center space-y-4 overflow-hidden"
+                >
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-[#ff573d]/12 text-[#ff573d] flex items-center justify-center">
+                    <Icon size={26} />
+                  </div>
+                  <h3 className="text-[20px] font-extrabold">{srv.title}</h3>
+                  <p className="text-[13.5px] text-[#555] dark:text-[#9a9a9a] leading-relaxed">{srv.desc}</p>
+                  <div className={`absolute bottom-0 left-0 ${srv.accent} text-white px-4 py-2 rounded-tr-2xl text-left`}>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-90">Step</span>
+                    <span className="text-[18px] font-black leading-none">{srv.step}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pill-shaped coastal highlight banner matching Screenshot 2 */}
+          <div className="max-w-[760px] mx-auto h-[160px] sm:h-[200px] rounded-full overflow-hidden border-4 border-[#f8f4ed] dark:border-white/15 shadow-2xl relative group">
+            <img
+              src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=80"
+              alt="Coastal Horizon"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent flex items-end justify-center pb-5">
+              <span className="text-[13px] font-bold uppercase tracking-[2px] text-white/95">
+                Explore Beaches, Mountains & Heritage Cities
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          3. POPULAR! SEARCH CITY & COUNT STRIP (TRAVLLA)
+      ========================================================= */}
+      <section className="py-12 bg-[#f6f2eb] dark:bg-[#0a0a0b] border-b border-[#dfd7ca] dark:border-white/10 overflow-hidden relative z-10">
+        <div className="max-w-[1320px] mx-auto px-6 space-y-6 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-6 items-center">
+            {[
+              { city: "Dubai", count: "130+ Spots" },
+              { city: "France", count: "140+ Spots" },
+              { city: "London", count: "350+ Spots" },
+              { city: "Paris", count: "250+ Spots" },
+              { city: "Thailand", count: "65+ Spots" },
+              { city: "Goa", count: "175+ Spots" },
+            ].map((item, i) => (
               <button
-                key={tab.id}
+                key={item.city}
                 type="button"
-                onClick={() => setActiveFeatureTab(tab.id)}
-                className={`px-6 py-3 rounded-full text-[14px] font-bold transition whitespace-nowrap ${
-                  activeFeatureTab === tab.id
-                    ? "bg-[#202020] dark:bg-[#ff573d] text-white shadow-md"
-                    : "bg-[#f5f5f5] dark:bg-[#1e232c] text-[#666] dark:text-[#94a3b8] hover:bg-[#eaeaea] dark:hover:bg-[#282f3a]"
-                }`}
+                onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(item.city)}`)}
+                className="group flex flex-col items-center gap-1.5 hover:-translate-y-1 transition"
               >
-                {tab.label}
+                <span className="text-[11px] font-bold px-3 py-0.5 rounded-full bg-white dark:bg-[#151517] border border-[#dcd3c5] dark:border-white/15 text-[#555] dark:text-[#9a9a9a] group-hover:border-[#ff573d] group-hover:text-[#ff573d] transition">
+                  {item.count}
+                </span>
+                <span
+                  className={`text-[30px] sm:text-[36px] font-bold leading-none transition ${
+                    i % 2 === 0 ? "text-[#1a1a1a] dark:text-white" : "text-[#ff573d]"
+                  }`}
+                  style={{ fontFamily: "'Caveat', cursive" }}
+                >
+                  {item.city}
+                </span>
               </button>
             ))}
           </div>
 
-          {/* SIMULATOR DISPLAY PANELS */}
-          <div className="bg-[#faf9f6] dark:bg-[#181c24] rounded-[36px] border border-[#e8e8e8] dark:border-[#2b313d] p-8 md:p-12 shadow-sm">
-            {activeFeatureTab === "ai" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center animate-in fade-in duration-300">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 text-[#ff573d] text-[13px] font-bold uppercase tracking-wider">
-                    <Sparkles size={16} />
-                    <span>Zero Prompts Hassle</span>
-                  </div>
-                  <h3 className="text-[28px] font-bold text-[#202020] dark:text-white">
-                    Speak naturally. We extract the math.
-                  </h3>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    Instead of forcing you to fill out 20 form dropdowns, TravelGenie accepts free-form speech like:
-                    <em> "I want a relaxing holiday with lots of coffee, modern art galleries, and photography. No crowded nightclubs."</em>
-                  </p>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    Our AI parser translates this directly into constraints: pace, walking limit, category exclusions, and preferred dining styles.
-                  </p>
-                </div>
+          <div className="pt-2 select-none pointer-events-none">
+            <span className="text-[14px] font-bold text-[#ff573d] uppercase tracking-widest block">Popular!</span>
+            <p className="text-[48px] sm:text-[72px] font-black tracking-[6px] text-[#e3dacb] dark:text-white/[0.06] leading-none">
+              SEARCH
+            </p>
+          </div>
+        </div>
+      </section>
 
-                <div className="bg-white dark:bg-[#1f242d] rounded-[26px] p-6 border border-[#eaeaea] dark:border-[#2b313d] shadow-md space-y-4">
-                  <div className="p-3.5 rounded-2xl bg-[#f7f7f7] dark:bg-[#14171d] border border-[#eee] dark:border-[#2b313d] text-[14px] text-[#444] dark:text-[#cbd5e1] italic">
-                    "I want a relaxing trip with beaches, good food and photography. I don't want too much walking."
-                  </div>
-                  <div className="space-y-2">
-                    <span className="text-[12px] font-bold text-[#888] dark:text-[#777] uppercase tracking-wider">
-                      Extracted Constraints
+      {/* ========================================================
+          4. 3 EASY STEPS TO PLAN YOUR NEXT TRIP (TRAVLLA)
+      ========================================================= */}
+      <section className="relative z-10 py-20 bg-[#efe9df] dark:bg-black overflow-hidden">
+        <div className="max-w-[1320px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-8">
+            <h2 className="text-[34px] sm:text-[42px] font-black text-[#1a1a1a] dark:text-white leading-tight">
+              <span className="text-[#ff573d]">3 Easy Steps</span> to Plan <br />Your Next Trip
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+              {/* Left scenic photo + orange badge */}
+              <div className="sm:col-span-5 space-y-3">
+                <div className="rounded-3xl overflow-hidden shadow-lg h-[210px] border border-[#dcd3c5] dark:border-white/10">
+                  <img
+                    src="https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=700&q=80"
+                    alt="Mountain travelers"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="rounded-2xl bg-gradient-to-r from-[#ff573d] to-[#ff8c42] text-white p-5 shadow-lg">
+                  <p className="text-[12px] font-semibold uppercase tracking-wider opacity-90">Always Free</p>
+                  <p className="text-[32px] font-black leading-none mt-1">100% <span className="text-[14px] font-bold">FREE</span></p>
+                  <p className="text-[11px] opacity-90 mt-1">Smart Personalized Planning</p>
+                </div>
+              </div>
+
+              {/* 3 Numbered Step Cards */}
+              <div className="sm:col-span-7 space-y-4">
+                {[
+                  {
+                    num: "01",
+                    title: "Choose Destination",
+                    desc: "Pick any city worldwide, set your dates, travelers, and on-trip budget.",
+                    icon: MapPin,
+                  },
+                  {
+                    num: "02",
+                    title: "Customize Preferences",
+                    desc: "Tell us your pace, food style, and interests in plain natural language.",
+                    icon: Compass,
+                  },
+                  {
+                    num: "03",
+                    title: "Ready For Travelling",
+                    desc: "Get your complete day-by-day map, schedule, and live weather backup.",
+                    icon: Sparkles,
+                  },
+                ].map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <div
+                      key={step.num}
+                      className="flex items-center gap-4 p-4 rounded-2xl bg-[#f6f2eb] dark:bg-[#0c0c0d] border border-[#dcd3c5] dark:border-white/10 shadow-xs hover:border-[#ff573d]/50 transition"
+                    >
+                      <span className="w-12 h-12 rounded-xl bg-[#1a1512] dark:bg-[#ff573d] text-white font-black text-[18px] flex items-center justify-center shrink-0">
+                        {step.num}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-[15px] font-bold text-[#1a1a1a] dark:text-white">{step.title}</h4>
+                        <p className="text-[12.5px] text-[#555] dark:text-[#9a9a9a]">{step.desc}</p>
+                      </div>
+                      <span className="w-10 h-10 rounded-full border border-[#ff8c42]/40 text-[#ff573d] flex items-center justify-center shrink-0">
+                        <Icon size={18} />
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Right traveler photo + vertical script */}
+          <div className="lg:col-span-5 relative flex items-center justify-center">
+            <div className="relative rounded-[32px] overflow-hidden shadow-2xl border border-[#dcd3c5] dark:border-white/10 max-w-[400px] w-full h-[430px]">
+              <img
+                src="https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&w=800&q=80"
+                alt="Ready for adventure"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+              <span
+                className="absolute right-4 bottom-8 text-[38px] font-bold text-[#ff8c42] drop-shadow-lg select-none"
+                style={{ fontFamily: "'Caveat', cursive", writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+              >
+                For Summer!
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          5. WHY CHOOSE US! BANNER (TRAVLLA)
+      ========================================================= */}
+      <section className="relative z-10 py-10 px-6 bg-[#efe9df] dark:bg-black">
+        <div className="max-w-[1320px] mx-auto rounded-[36px] bg-gradient-to-r from-[#1a1512] via-[#241c18] to-[#1a1512] dark:bg-[#0c0c0d] text-white p-8 sm:p-12 md:p-14 border border-white/10 shadow-2xl relative overflow-hidden">
+          <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#ff573d]/20 blur-3xl pointer-events-none" />
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-8 space-y-6">
+              <h2
+                className="text-[36px] sm:text-[44px] font-bold text-white leading-none"
+                style={{ fontFamily: "'Caveat', cursive" }}
+              >
+                Why Choose Us!
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  "Perfect Day-by-Day Detailing",
+                  "Save Your Travel Budget",
+                  "Free Smart Trip Planning",
+                  "Verified Local Attractions",
+                ].map((point) => (
+                  <div key={point} className="flex items-center gap-3">
+                    <span className="w-7 h-7 rounded-full bg-[#ff8c42] text-white flex items-center justify-center shrink-0">
+                      <Check size={15} strokeWidth={3} />
                     </span>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-[12px] font-bold">
-                        ✓ Relaxed Pace
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 text-[12px] font-bold">
-                        ✓ Low Walking Tolerance (&lt; 4 km/day)
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-[#ff573d]/10 text-[#ff573d] text-[12px] font-bold">
-                        ✓ Photography Focus
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[12px] font-bold">
-                        ✓ Culinary Venues
-                      </span>
-                    </div>
+                    <span className="text-[15px] font-semibold text-white/95">{point}</span>
                   </div>
-                </div>
+                ))}
               </div>
-            )}
-
-            {activeFeatureTab === "routes" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center animate-in fade-in duration-300">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 text-[#ff573d] text-[13px] font-bold uppercase tracking-wider">
-                    <Compass size={16} />
-                    <span>Feasibility Scheduling</span>
-                  </div>
-                  <h3 className="text-[28px] font-bold text-[#202020] dark:text-white">
-                    Never arrive at a closed museum again.
-                  </h3>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    Most AI planners suggest impossible itineraries (e.g. visiting a museum on Tuesday when it's closed, or scheduling 3 venues across town with zero transit allowance).
-                  </p>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    TravelGenie runs a deterministic graph solver checking exact open/close hours, calculating haversine transit durations, and automatically scheduling meal pauses.
-                  </p>
-                </div>
-
-                <div className="bg-white dark:bg-[#1f242d] rounded-[26px] p-6 border border-[#eaeaea] dark:border-[#2b313d] shadow-md space-y-3">
-                  <div className="flex items-center justify-between text-[13px] font-bold pb-2 border-b border-[#eee] dark:border-[#2b313d] text-[#202020] dark:text-white">
-                    <span>Sequenced Stop</span>
-                    <span>Transit Calculation</span>
-                  </div>
-                  <div className="space-y-2 text-[13px]">
-                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 flex justify-between items-center">
-                      <span>10:00 - Louvre Museum (Open 09:00-18:00)</span>
-                      <span className="font-bold">✓ Feasible</span>
-                    </div>
-                    <div className="pl-6 text-[12px] text-[#777] dark:text-[#94a3b8]">
-                      🚶 15 min walk transit allowed before lunch
-                    </div>
-                    <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 flex justify-between items-center">
-                      <span>12:15 - Le Marais Lunch Pause</span>
-                      <span className="font-bold">✓ 75 min break</span>
-                    </div>
-                  </div>
-                </div>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("/trips/new")}
+                  className="h-[46px] px-7 rounded-full bg-[#ff573d] hover:bg-[#f44d33] text-white text-[14px] font-bold shadow-[0_8px_24px_rgba(255,87,61,0.35)] transition"
+                >
+                  Discover More
+                </button>
               </div>
-            )}
+            </div>
 
-            {activeFeatureTab === "weather" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center animate-in fade-in duration-300">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[13px] font-bold uppercase tracking-wider">
-                    <CloudSun size={16} />
-                    <span>Dynamic Sensor Replanning</span>
-                  </div>
-                  <h3 className="text-[28px] font-bold text-[#202020] dark:text-white">
-                    Rain on your beach day? Adapt in 1-click.
+            <div className="md:col-span-4 text-left md:text-right space-y-2 border-t md:border-t-0 md:border-l border-white/15 pt-6 md:pt-0 md:pl-8">
+              <p className="text-[48px] font-black text-white leading-none tracking-tight">24</p>
+              <p className="text-[12px] font-bold uppercase tracking-[3px] text-white/75">Hours Service</p>
+              <p className="text-[18px] font-extrabold text-[#ff8c42] pt-1">PLAN ANYTIME</p>
+              <p className="text-[14px] text-white/80 font-medium">Instant Itineraries in Seconds</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          6. TESTIMONIAL REVIEW CAROUSEL (TRAVLLA)
+      ========================================================= */}
+      <section id="stories" className="py-20 bg-[#efe9df] dark:bg-black scroll-mt-20 relative z-10 overflow-hidden">
+        <span id="testimonials" className="absolute -top-20" />
+        <div className="max-w-[1320px] mx-auto px-6 space-y-10">
+          {/* Giant faded TESTIMONIAL title */}
+          <div className="text-center relative select-none">
+            <h2 className="text-[48px] sm:text-[78px] md:text-[96px] font-black tracking-[8px] text-[#dcd3c5] dark:text-white/10 leading-none">
+              TESTIMONIAL
+            </h2>
+          </div>
+
+          <div
+            onMouseEnter={() => setIsReviewPaused(true)}
+            onMouseLeave={() => setIsReviewPaused(false)}
+            onTouchStart={() => setIsReviewPaused(true)}
+            onTouchEnd={() => setIsReviewPaused(false)}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          >
+            {/* Large Traveler Portrait */}
+            <div className="lg:col-span-5 flex justify-center">
+              <div
+                key={`portrait-${activeReview}`}
+                className="relative w-full max-w-[360px] h-[380px] rounded-[28px] overflow-hidden shadow-2xl border-4 border-[#f6f2eb] dark:border-white/15 animate-fade-up"
+              >
+                <img
+                  src={testimonials[activeReview].avatar}
+                  alt={testimonials[activeReview].name}
+                  className="w-full h-full object-cover transition-all duration-500"
+                />
+              </div>
+            </div>
+
+            {/* Vertical Clickable Avatar Thumbnails */}
+            <div className="lg:col-span-2 flex lg:flex-col items-center justify-center gap-4">
+              {testimonials.map((t, idx) => (
+                <button
+                  key={t.name}
+                  type="button"
+                  onClick={() => setActiveReview(idx)}
+                  className={`w-14 h-14 rounded-2xl overflow-hidden border-2 transition-all ${
+                    idx === activeReview
+                      ? "border-[#ff573d] scale-110 shadow-lg"
+                      : "border-transparent opacity-60 hover:opacity-100"
+                  }`}
+                  aria-label={`View review by ${t.name}`}
+                >
+                  <img src={t.avatar} alt={t.name} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+
+            {/* Active Review Content */}
+            <div key={`review-${activeReview}`} className="lg:col-span-5 space-y-5 animate-fade-up">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3
+                    className="text-[36px] font-bold text-[#1a1a1a] dark:text-white leading-none"
+                    style={{ fontFamily: "'Caveat', cursive" }}
+                  >
+                    {testimonials[activeReview].name}
                   </h3>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    Weather forecasts fluctuate. When rain or storms threaten an outdoor afternoon, TravelGenie alerts you and allows 1-click replanning.
-                  </p>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    The optimizer automatically swaps outdoor viewpoints for covered architectural gems and indoor cultural venues without breaking your schedule.
+                  <p className="text-[13px] font-semibold text-[#ff573d] mt-1">
+                    {testimonials[activeReview].role}
                   </p>
                 </div>
+                <Quote size={42} className="text-[#ff573d]/30 shrink-0" />
+              </div>
 
-                <div className="bg-white dark:bg-[#1f242d] rounded-[26px] p-6 border border-amber-200 dark:border-amber-900/50 shadow-md space-y-4">
-                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[14px]">⛈️ Weather Advisory Day 2</span>
-                      <span className="text-[12px] font-semibold bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-full">Rain 78%</span>
-                    </div>
-                    <p className="text-[13px]">
-                      Rain expected during your outdoor walk. Click below to substitute with top indoor cultural venues.
-                    </p>
+              <p className="text-[16px] text-[#444] dark:text-[#cbd5e1] leading-relaxed">
+                "{testimonials[activeReview].quote}"
+              </p>
+
+              <div className="flex items-center gap-1 text-amber-400">
+                {[...Array(testimonials[activeReview].rating)].map((_, i) => (
+                  <Star key={i} size={17} fill="currentColor" />
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveReview((prev) => (prev - 1 + testimonials.length) % testimonials.length)}
+                  aria-label="Previous review"
+                  className="w-11 h-11 rounded-full bg-[#ff8c42] hover:bg-[#ff573d] text-white flex items-center justify-center shadow-md transition"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveReview((prev) => (prev + 1) % testimonials.length)}
+                  aria-label="Next review"
+                  className="w-11 h-11 rounded-full bg-[#ff8c42] hover:bg-[#ff573d] text-white flex items-center justify-center shadow-md transition"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          7. SUBSCRIBE NOW! + SCROLL-ANIMATED MULTI-COLUMN FOOTER (TRAVLLA)
+      ========================================================= */}
+      <footer
+        ref={footerRef}
+        className={`relative mt-16 bg-[#1a1512] dark:bg-[#08080a] text-white pt-24 pb-10 px-6 transition-all duration-700 ease-out z-10 border-t border-white/10 ${
+          footerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
+        }`}
+      >
+        {/* Overlapping Orange Subscribe Banner */}
+        <div className="max-w-[1320px] mx-auto -mt-36 mb-14 rounded-3xl bg-gradient-to-r from-[#ff573d] to-[#ff8c42] p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+          <div>
+            <h3
+              className="text-[32px] sm:text-[38px] font-bold text-white leading-none"
+              style={{ fontFamily: "'Caveat', cursive" }}
+            >
+              Subscribe Now!
+            </h3>
+            <p className="text-[13.5px] text-white/90 mt-1">
+              Get curated travel ideas, budget guides, and seasonal destination picks.
+            </p>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (newsletterEmail.trim()) {
+                setSubscribed(true);
+                setNewsletterEmail("");
+              }
+            }}
+            className="w-full md:w-auto flex items-center bg-white rounded-full p-1.5 pl-5 shadow-md min-w-[280px] sm:min-w-[340px]"
+          >
+            <input
+              type="email"
+              required
+              value={newsletterEmail}
+              onChange={(e) => setNewsletterEmail(e.target.value)}
+              placeholder={subscribed ? "Thanks for subscribing!" : "Email address..."}
+              className="flex-1 bg-transparent text-[14px] text-[#111827] outline-none placeholder:text-[#777]"
+            />
+            <button
+              type="submit"
+              aria-label="Subscribe"
+              className="w-10 h-10 rounded-full bg-[#1a1512] hover:bg-[#ff573d] text-white flex items-center justify-center transition shrink-0"
+            >
+              <Search size={16} />
+            </button>
+          </form>
+        </div>
+
+        <div className="max-w-[1320px] mx-auto space-y-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
+            {/* Brand + Created By */}
+            <div className="lg:col-span-4 space-y-4">
+              <div
+                onClick={() => navigate("/")}
+                className="cursor-pointer text-[26px] font-bold tracking-[-0.5px] text-white flex items-center gap-2"
+              >
+                <span className="w-9 h-9 rounded-full bg-[#ff573d] text-white flex items-center justify-center">
+                  <Compass size={18} />
+                </span>
+                <span>Travel<span className="font-normal text-[#ff8c42]">Genie</span></span>
+              </div>
+              <p className="text-[13.5px] text-white/70 leading-relaxed max-w-[300px]">
+                Your smart travel companion for personalized day-by-day itineraries, authentic local food, and budget-friendly adventures.
+              </p>
+              <div className="inline-flex flex-wrap items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-[12px]">
+                <span className="text-[#ff8c42] font-bold uppercase tracking-wider">Created by</span>
+                <a href="https://www.linkedin.com/in/ersumitsingh/" target="_blank" rel="noopener noreferrer" className="hover:text-[#ff8c42]">Sumit Singh</a>
+                <span className="text-white/30">•</span>
+                <a href="https://www.linkedin.com/in/supriyayadavdeveloper/" target="_blank" rel="noopener noreferrer" className="hover:text-[#ff8c42]">Supriya Yadav</a>
+                <span className="text-white/30">•</span>
+                <a href="https://www.linkedin.com/in/vishalbihani01/" target="_blank" rel="noopener noreferrer" className="hover:text-[#ff8c42]">Vishal Bihani</a>
+              </div>
+            </div>
+
+            {/* Explore */}
+            <div className="lg:col-span-2 space-y-3">
+              <h4 className="text-[15px] font-bold text-white">Explore</h4>
+              <ul className="space-y-2 text-[13.5px] text-white/70">
+                <li><button type="button" onClick={() => scrollToSection("destinations")} className="hover:text-[#ff8c42]">Destinations</button></li>
+                <li><button type="button" onClick={() => scrollToSection("features")} className="hover:text-[#ff8c42]">Services</button></li>
+                <li><button type="button" onClick={() => scrollToSection("stories")} className="hover:text-[#ff8c42]">Testimonials</button></li>
+                <li><button type="button" onClick={() => navigate("/dashboard")} className="hover:text-[#ff8c42]">Dashboard</button></li>
+              </ul>
+            </div>
+
+            {/* Destinations */}
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-[15px] font-bold text-white">Destinations</h4>
+              <ul className="space-y-2 text-[13.5px] text-white/70">
+                {["Tokyo", "Paris", "Dubai", "Goa", "Kashmir"].map((d) => (
+                  <li key={d}>
                     <button
                       type="button"
-                      onClick={() => navigate("/dashboard")}
-                      className="h-[38px] px-5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-bold transition"
+                      onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(d)}`)}
+                      className="hover:text-[#ff8c42]"
                     >
-                      Replan Day with Indoor Sights
+                      {d}
                     </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeFeatureTab === "budget" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center animate-in fade-in duration-300">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-[13px] font-bold uppercase tracking-wider">
-                    <DollarSign size={16} />
-                    <span>Intelligent Spend Optimization</span>
-                  </div>
-                  <h3 className="text-[28px] font-bold text-[#202020] dark:text-white">
-                    Stay under budget without compromising fun.
-                  </h3>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    TravelGenie allocates your total budget realistically across accommodation, dining, admissions, and transit.
-                  </p>
-                  <p className="text-[#666] dark:text-[#94a3b8] text-[15px] leading-relaxed">
-                    Its cost optimizer identifies high-ROI swaps (e.g. city passes over individual tickets, or taking the express metro rather than peak-surge taxis).
-                  </p>
-                </div>
-
-                <div className="bg-white dark:bg-[#1f242d] rounded-[26px] p-6 border border-[#eaeaea] dark:border-[#2b313d] shadow-md space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-[#fafafa] dark:bg-[#14171d] border border-[#eee] dark:border-[#2b313d] flex justify-between items-center text-[13px]">
-                    <div>
-                      <h5 className="font-bold text-[#202020] dark:text-white">Take Metro instead of Taxi on Day 2</h5>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">Fast connection with zero road congestion</p>
-                    </div>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full">
-                      Save ₹800
-                    </span>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-[#fafafa] dark:bg-[#14171d] border border-[#eee] dark:border-[#2b313d] flex justify-between items-center text-[13px]">
-                    <div>
-                      <h5 className="font-bold text-[#202020] dark:text-white">Select Local Artisan Bistro</h5>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">Authentic regional cuisine at local rates</p>
-                    </div>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full">
-                      Save ₹1,400
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          ENGINE ARCHITECTURE & SYSTEM DESIGN SECTION
-      ========================================================= */}
-      <section id="architecture" className="py-24 bg-white/70 dark:bg-[#14171d]/70 backdrop-blur-md border-y border-[#eae5db] dark:border-[#222731] scroll-mt-20 transition-colors">
-        <div className="max-w-[1350px] mx-auto px-6 space-y-16">
-          <div className="text-center max-w-[820px] mx-auto space-y-3">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#ff573d]/10 text-[#ff573d] text-[12px] font-bold uppercase tracking-wider">
-              <Cpu size={14} />
-              <span>Algorithmic System Architecture</span>
-            </span>
-            <h2 className="text-[34px] md:text-[44px] font-bold text-[#202020] dark:text-white tracking-[-1px] leading-tight">
-              Neural Natural Language Meets <br className="hidden sm:inline" />
-              <span className="text-[#ff573d]">Deterministic Graph Optimization</span>
-            </h2>
-            <p className="text-[#555] dark:text-[#cbd5e1] text-[16px] leading-relaxed">
-              Generic generative AI models routinely hallucinate closed museums, impossible cross-town commutes, and unrealistic budgets. TravelGenie solves this through a robust 4-stage pipeline combining probabilistic intent parsing with mathematical constraint verification.
-            </p>
-          </div>
-
-          {/* 4-STAGE PIPELINE CARDS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* STAGE 1 */}
-            <div className="p-7 rounded-[28px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] shadow-xs hover:shadow-md transition space-y-4 flex flex-col justify-between">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#ff573d] to-[#ff8c42] text-white flex items-center justify-center font-bold text-[16px] shadow-sm">
-                  01
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#ff573d] block mb-1">
-                    Stage 1 • Probabilistic
-                  </span>
-                  <h3 className="text-[18px] font-bold text-[#202020] dark:text-white">
-                    Neural Intent Extraction
-                  </h3>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Processes free-form traveler descriptions into 12-dimensional structured constraints: pacing velocity, max daily walking tolerance (&lt;4 km), dietary flags, and interest vectors.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between text-[11px] text-[#777] dark:text-[#94a3b8]">
-                <span>NLP Accuracy</span>
-                <span className="font-bold text-[#202020] dark:text-white">99.2% Extracted</span>
-              </div>
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            {/* STAGE 2 */}
-            <div className="p-7 rounded-[28px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] shadow-xs hover:shadow-md transition space-y-4 flex flex-col justify-between">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-blue-500 text-white flex items-center justify-center font-bold text-[16px] shadow-sm">
-                  02
+            {/* Quick Links & Contact */}
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-[15px] font-bold text-white">Get Started</h4>
+              <div className="space-y-2.5 text-[13.5px] text-white/75">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><Phone size={14} className="text-[#ff8c42]" /></span>
+                  <span>24/7 Smart Support</span>
                 </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-500 block mb-1">
-                    Stage 2 • Spatial Graph
-                  </span>
-                  <h3 className="text-[18px] font-bold text-[#202020] dark:text-white">
-                    Geographic Clustering
-                  </h3>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><Mail size={14} className="text-[#ff8c42]" /></span>
+                  <span>hello@travelgenie.app</span>
                 </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Calculates Haversine & OSRM pairwise distance matrices. Partitions candidate POIs into localized daily geographical clusters to eliminate wasteful cross-city transit backtrack.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between text-[11px] text-[#777] dark:text-[#94a3b8]">
-                <span>Transit Reduction</span>
-                <span className="font-bold text-blue-500">42% Less Travel Time</span>
-              </div>
-            </div>
-
-            {/* STAGE 3 */}
-            <div className="p-7 rounded-[28px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] shadow-xs hover:shadow-md transition space-y-4 flex flex-col justify-between">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center font-bold text-[16px] shadow-sm">
-                  03
+                <div className="flex items-center gap-3 pt-2">
+                  <button type="button" onClick={() => navigate("/login")} className="px-4 py-1.5 rounded-full border border-white/20 hover:border-[#ff8c42] text-[13px] font-semibold">Sign In</button>
+                  <button type="button" onClick={() => navigate("/register")} className="px-4 py-1.5 rounded-full bg-[#ff573d] hover:bg-[#f44d33] text-[13px] font-semibold">Sign Up</button>
                 </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-500 block mb-1">
-                    Stage 3 • Deterministic
-                  </span>
-                  <h3 className="text-[18px] font-bold text-[#202020] dark:text-white">
-                    Opening Hours Feasibility
-                  </h3>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Validates chronological arrival and dwell times against real operating windows. Automatically injects mandatory lunch & dinner intervals and verifies buffer limits.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between text-[11px] text-[#777] dark:text-[#94a3b8]">
-                <span>Feasibility Check</span>
-                <span className="font-bold text-emerald-500">100% Zero Conflict</span>
-              </div>
-            </div>
-
-            {/* STAGE 4 */}
-            <div className="p-7 rounded-[28px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] shadow-xs hover:shadow-md transition space-y-4 flex flex-col justify-between">
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-[16px] shadow-sm">
-                  04
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-500 block mb-1">
-                    Stage 4 • Dynamic Sensors
-                  </span>
-                  <h3 className="text-[18px] font-bold text-[#202020] dark:text-white">
-                    Weather & Budget Rebalancer
-                  </h3>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Real-time Open-Meteo rain precipitation triggers 1-click indoor venue substitutions. The Pareto budget optimizer identifies high-value city passes and culinary swaps.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between text-[11px] text-[#777] dark:text-[#94a3b8]">
-                <span>Latency</span>
-                <span className="font-bold text-amber-500">&lt; 0.8s Total Cycle</span>
               </div>
             </div>
           </div>
 
-          {/* DEEP-DIVE ARCHITECTURE CARD WITH INTERACTIVE DATAFLOW */}
-          <div className="rounded-[32px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] p-8 md:p-12 shadow-sm space-y-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#eee] dark:border-[#2b3342]">
-              <div>
-                <span className="text-[12px] font-bold uppercase tracking-wider text-[#ff573d]">
-                  Technical Specifications
-                </span>
-                <h3 className="text-[24px] font-bold text-[#202020] dark:text-white mt-1">
-                  Full-Stack Architecture & Algorithmic Guarantees
-                </h3>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#f4f4f4] dark:bg-[#28303d] text-[12px] font-semibold text-[#555] dark:text-[#e2e8f0]">
-                  React 19 + Tailwind
-                </span>
-                <span className="px-3 py-1 rounded-full bg-[#f4f4f4] dark:bg-[#28303d] text-[12px] font-semibold text-[#555] dark:text-[#e2e8f0]">
-                  Node.js + Express
-                </span>
-                <span className="px-3 py-1 rounded-full bg-[#f4f4f4] dark:bg-[#28303d] text-[12px] font-semibold text-[#555] dark:text-[#e2e8f0]">
-                  MongoDB Persistence
-                </span>
-                <span className="px-3 py-1 rounded-full bg-[#ff573d]/15 text-[#ff573d] text-[12px] font-bold">
-                  Leaflet + Open-Meteo
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-2 text-[#202020] dark:text-white font-bold text-[15px]">
-                  <GitBranch size={17} className="text-[#ff573d]" />
-                  <h4>Mathematical Rigor</h4>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  POIs are scored using a normalized utility function: <code className="text-[11px] font-mono bg-[#f5f5f5] dark:bg-[#28303d] text-[#202020] dark:text-[#f8fafc] px-1.5 py-0.5 rounded">Score = α·Interest + β·Rating - γ·Distance</code> with dynamic weighting tailored to user budget and travel style.
-                </p>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-2 text-[#202020] dark:text-white font-bold text-[15px]">
-                  <Activity size={17} className="text-emerald-500" />
-                  <h4>Real-Time Replanning Loop</h4>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Users can drag, reorder, or swap activities anytime. The backend immediately recalculates transit durations and highlights opening hours conflicts in red with 1-click auto-repair.
-                </p>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-2 text-[#202020] dark:text-white font-bold text-[15px]">
-                  <ShieldCheck size={17} className="text-blue-500" />
-                  <h4>Explainable Recommendations</h4>
-                </div>
-                <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed">
-                  Every scheduled destination item surfaces an explainable percentage match and transparent rationale (e.g. <em>"98% match for your interest in French history and architectural sightseeing"</em>).
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          TRAVELER STORIES & REAL-WORLD JOURNEYS SECTION
-      ========================================================= */}
-      <section id="stories" className="py-20 scroll-mt-20 relative">
-        <span id="testimonials" className="absolute -top-20" />
-        <div className="max-w-[1350px] mx-auto px-6 space-y-10">
-          <div className="text-center max-w-[700px] mx-auto space-y-2.5">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#ff573d]/10 text-[#ff573d] text-[12px] font-bold uppercase tracking-wider">
-              <Quote size={14} />
-              <span>Real Traveler Stories</span>
-            </span>
-            <h2 className="text-[34px] md:text-[44px] font-bold text-[#202020] dark:text-white tracking-[-1px] leading-tight">
-              Stories from the Road
-            </h2>
-            <p className="text-[#555] dark:text-[#cbd5e1] text-[16px] leading-relaxed">
-              From solo backpackers adapting to rain in Paris to college friends coordinating in Goa—see how travelers explore with TravelGenie.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* STORY 1: PARIS */}
-            <div className="group rounded-[30px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-              <div>
-                <div className="relative h-[200px] overflow-hidden">
-                  <img
-                    src="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=700&q=80"
-                    alt="Paris Traveler Story"
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute top-3.5 left-3.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white px-2.5 py-1 rounded-full shadow-xs">
-                    ⚡ Weather Replanned
-                  </span>
-                  <div className="absolute bottom-3 left-4 text-white">
-                    <p className="text-[11px] text-white/80 uppercase font-semibold">Paris, France</p>
-                    <h4 className="text-[17px] font-bold">5-Day Spring Trail</h4>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3.5">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={14} fill="currentColor" />
-                    ))}
-                    <span className="text-[12px] font-bold text-[#202020] dark:text-white ml-1">5.0</span>
-                  </div>
-
-                  <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed italic">
-                    "When a sudden downpour hit Day 3 near the Eiffel Tower, TravelGenie pushed a live advisory, relocated my afternoon to the Musée d'Orsay, and updated transit without missing a beat."
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <div className="pt-3.5 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#ff573d] to-[#ff8c42] text-white flex items-center justify-center font-bold text-[12px]">
-                      R
-                    </div>
-                    <div>
-                      <p className="text-[13px] font-bold text-[#202020] dark:text-white">Rohan Verma</p>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">Solo Explorer</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                    Saved 2.5 hrs
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* STORY 2: GOA */}
-            <div className="group rounded-[30px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-              <div>
-                <div className="relative h-[200px] overflow-hidden">
-                  <img
-                    src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80"
-                    alt="Goa Group Trip Story"
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute top-3.5 left-3.5 text-[10px] font-bold uppercase tracking-wider bg-blue-500 text-white px-2.5 py-1 rounded-full shadow-xs">
-                    🤝 Group Consensus
-                  </span>
-                  <div className="absolute bottom-3 left-4 text-white">
-                    <p className="text-[11px] text-white/80 uppercase font-semibold">Goa, India</p>
-                    <h4 className="text-[17px] font-bold">4-Day Reunion</h4>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3.5">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={14} fill="currentColor" />
-                    ))}
-                    <span className="text-[12px] font-bold text-[#202020] dark:text-white ml-1">4.9</span>
-                  </div>
-
-                  <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed italic">
-                    "Coordinating 6 friends with different budgets used to take 50 WhatsApp fights. With the group vote link, everyone upvoted beach clubs and seafood shacks, generating a 100% agreed itinerary."
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <div className="pt-3.5 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#202020] dark:bg-[#28303d] text-white flex items-center justify-center font-bold text-[12px]">
-                      A
-                    </div>
-                    <div>
-                      <p className="text-[13px] font-bold text-[#202020] dark:text-white">Ananya Deshmukh</p>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">6 Travelers</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full">
-                    0 Conflicts
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* STORY 3: TOKYO */}
-            <div className="group rounded-[30px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-              <div>
-                <div className="relative h-[200px] overflow-hidden">
-                  <img
-                    src="https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=700&q=80"
-                    alt="Tokyo Traveler Story"
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute top-3.5 left-3.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-600 text-white px-2.5 py-1 rounded-full shadow-xs">
-                    💰 Saved ₹5,200
-                  </span>
-                  <div className="absolute bottom-3 left-4 text-white">
-                    <p className="text-[11px] text-white/80 uppercase font-semibold">Tokyo, Japan</p>
-                    <h4 className="text-[17px] font-bold">7-Day Quest</h4>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3.5">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={14} fill="currentColor" />
-                    ))}
-                    <span className="text-[12px] font-bold text-[#202020] dark:text-white ml-1">5.0</span>
-                  </div>
-
-                  <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed italic">
-                    "The budget optimizer suggested a 72-hour Subway ticket, saving us over ₹5,200. Plus, the opening hours validator stopped us from arriving at Tsukiji on a closed public holiday."
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <div className="pt-3.5 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-[12px]">
-                      S
-                    </div>
-                    <div>
-                      <p className="text-[13px] font-bold text-[#202020] dark:text-white">Siddharth Joshi</p>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">Food & Culture</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                    100% Feasible
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* STORY 4: KASHMIR */}
-            <div className="group rounded-[30px] bg-white dark:bg-[#1c222c] border border-[#e5e1d8] dark:border-[#2b3342] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-              <div>
-                <div className="relative h-[200px] overflow-hidden">
-                  <img
-                    src="https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=700&q=80"
-                    alt="Kashmir Traveler Story"
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute top-3.5 left-3.5 text-[10px] font-bold uppercase tracking-wider bg-purple-600 text-white px-2.5 py-1 rounded-full shadow-xs">
-                    🏔️ Relaxed Pacing
-                  </span>
-                  <div className="absolute bottom-3 left-4 text-white">
-                    <p className="text-[11px] text-white/80 uppercase font-semibold">Kashmir, India</p>
-                    <h4 className="text-[17px] font-bold">6-Day Scenic Trip</h4>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3.5">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={14} fill="currentColor" />
-                    ))}
-                    <span className="text-[12px] font-bold text-[#202020] dark:text-white ml-1">4.9</span>
-                  </div>
-
-                  <p className="text-[13px] text-[#555] dark:text-[#cbd5e1] leading-relaxed italic">
-                    "We chose 'Relaxed' pace with low walking tolerance. The itinerary balanced morning Dal Lake shikaras with Gulmarg gondolas without ever making us feel rushed or exhausted."
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <div className="pt-3.5 border-t border-[#f0f0f0] dark:border-[#2b3342] flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-[12px]">
-                      M
-                    </div>
-                    <div>
-                      <p className="text-[13px] font-bold text-[#202020] dark:text-white">Meera Nair</p>
-                      <p className="text-[11px] text-[#777] dark:text-[#94a3b8]">Nature & Scenic</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded-full">
-                    &lt;3 km/day
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          CALL TO ACTION BANNER
-      ========================================================= */}
-      <section className="py-16 px-6">
-        <div className="max-w-[1300px] mx-auto rounded-[36px] bg-gradient-to-r from-[#1c1c1c] via-[#242424] to-[#1a1a1a] text-white p-10 md:p-16 text-center relative overflow-hidden shadow-2xl border border-white/10">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[#ff573d]/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="relative z-10 max-w-[680px] mx-auto space-y-6">
-            <h2 className="text-[36px] md:text-[48px] font-extrabold tracking-[-1.5px] leading-tight">
-              Ready to create your dream itinerary in seconds?
-            </h2>
-            <p className="text-white/80 text-[16px]">
-              No credit card required. Free personalized planning with verified operating hours and budget optimization.
-            </p>
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => navigate("/trips/new")}
-                className="w-full sm:w-auto h-[56px] px-9 rounded-full bg-[#ff573d] text-white text-[16px] font-semibold hover:bg-[#f44d33] hover:shadow-[0_8px_25px_rgba(255,87,61,0.35)] transition shadow-lg"
-              >
-                Start Planning Now
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/dashboard")}
-                className="w-full sm:w-auto h-[56px] px-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[16px] font-semibold backdrop-blur-md transition"
-              >
-                Explore Destinations
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          FOOTER
-      ========================================================= */}
-      <footer className="bg-white/85 dark:bg-[#14171d]/85 backdrop-blur-md border-t border-[#eaeaea] dark:border-[#222731] py-14 px-6 transition-colors relative z-10">
-        <div className="max-w-[1300px] mx-auto space-y-8">
-          {/* Main Footer Row */}
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3">
-              <span
-                onClick={() => navigate("/")}
-                className="cursor-pointer text-[24px] font-semibold tracking-[-0.5px] text-[#202020] dark:text-white flex items-center gap-1"
-              >
-                Travel<span className="font-normal text-[#ff573d]">Genie</span>
-              </span>
-              <span className="hidden sm:inline-block text-[12px] px-2.5 py-0.5 rounded-full bg-[#f0ede6] dark:bg-[#1e2532] text-[#666] dark:text-[#94a3b8] font-medium border border-[#e2dcd0] dark:border-[#2c3749]">
-                B.Tech Capstone Project
-              </span>
-            </div>
-
-            {/* CREATED BY HIGHLIGHT BADGE */}
-            <div className="inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#ff573d]/10 via-amber-500/10 to-[#ff573d]/10 border border-[#ff573d]/30 dark:border-[#ff573d]/35 backdrop-blur-md shadow-xs hover:border-[#ff573d]/60 hover:shadow-[0_4px_20px_rgba(255,87,61,0.15)] transition-all duration-300">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2 w-2 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff573d] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff573d]"></span>
-                </span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#ff573d]">
-                  Created by
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[13.5px] font-semibold text-[#1a1a1a] dark:text-white">
-                <a
-                  href="https://www.linkedin.com/in/ersumitsingh/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#ff573d] transition-colors underline-offset-2 hover:underline"
+          {/* Mini Gallery Strip matching Screenshot 7 */}
+          <div className="pt-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
+            <span className="text-[14px] font-bold text-white/90">Follow Journeys</span>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {popularDestinations.map((d) => (
+                <button
+                  key={d.name}
+                  type="button"
+                  onClick={() => navigate(`/trips/new?destination=${encodeURIComponent(d.name)}`)}
+                  className="w-12 h-12 rounded-xl overflow-hidden border border-white/15 hover:border-[#ff8c42] hover:scale-105 transition"
+                  title={d.name}
                 >
-                  Sumit Singh
-                </a>
-                <span className="text-[#ccc] dark:text-[#555] text-[12px]">•</span>
-                <a
-                  href="https://www.linkedin.com/in/supriyayadavdeveloper/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#ff573d] transition-colors underline-offset-2 hover:underline"
-                >
-                  Supriya Yadav
-                </a>
-                <span className="text-[#ccc] dark:text-[#555] text-[12px]">•</span>
-                <a
-                  href="https://www.linkedin.com/in/vishalbihani01/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#ff573d] transition-colors underline-offset-2 hover:underline"
-                >
-                  Vishal Bihani
-                </a>
-              </div>
-            </div>
-
-            {/* Quick Links */}
-            <div className="flex items-center gap-6 text-[14px] font-medium text-[#555] dark:text-[#94a3b8]">
-              <button type="button" onClick={() => navigate("/login")} className="hover:text-[#ff573d] transition-colors">Sign In</button>
-              <button type="button" onClick={() => navigate("/register")} className="hover:text-[#ff573d] transition-colors">Sign Up</button>
-              <button type="button" onClick={() => navigate("/dashboard")} className="hover:text-[#ff573d] transition-colors">Dashboard</button>
+                  <img src={d.image} alt={d.name} className="w-full h-full object-cover" />
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Sub-Footer Row */}
-          <div className="pt-6 border-t border-[#ede8de] dark:border-[#222936] flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#777] dark:text-[#94a3b8]">
-            <p>
-              © {new Date().getFullYear()} TravelGenie. AI Travel Intelligence & Deterministic Optimization.
-            </p>
-            <p className="text-[12px] text-[#888] dark:text-[#777]">
-              Engineered with React 19, Node.js, Express, MongoDB & Open-Meteo
-            </p>
+          {/* Bottom Copyright */}
+          <div className="pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-white/60">
+            <p>© {new Date().getFullYear()} <span className="text-[#ff8c42] font-semibold">TravelGenie</span> All Rights Reserved.</p>
+            <p>Crafted for effortless journeys worldwide.</p>
           </div>
         </div>
       </footer>

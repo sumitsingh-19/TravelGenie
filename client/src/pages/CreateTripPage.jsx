@@ -66,7 +66,12 @@ function CreateTripPage() {
       return;
     }
     // Save wizard step 1 data into persistent draft and legacy sessionStorage
-    const step1Data = { ...formData, destination: destTrimmed };
+    const step1Data = {
+      ...formData,
+      destination: destTrimmed,
+      travelers: Number(formData.travelers) || 1,
+      budget: Number(formData.budget) || 20000,
+    };
     saveTripDraft(step1Data);
     sessionStorage.setItem("tripWizardStep1", JSON.stringify(step1Data));
     navigate("/trips/new/preferences");
@@ -189,10 +194,11 @@ function CreateTripPage() {
               </label>
               <input
                 type="number"
+                required
                 min="1"
                 max="20"
-                value={formData.travelers}
-                onChange={(e) => setFormData({ ...formData, travelers: Number(e.target.value) })}
+                value={formData.travelers ?? ""}
+                onChange={(e) => setFormData({ ...formData, travelers: e.target.value })}
                 className="w-full h-[52px] px-4 rounded-2xl bg-[#fafafa] dark:bg-[#181d26] border border-[#d5d5d5] dark:border-[#282f3a] text-[15px] text-[#202020] dark:text-white outline-none focus:border-[#ff573d] focus:bg-white dark:focus:bg-[#181d26] transition"
               />
             </div>
@@ -209,11 +215,12 @@ function CreateTripPage() {
               </label>
               <input
                 type="number"
+                required
                 step="1"
                 min="100"
                 placeholder="Enter budget (e.g. 1500)"
-                value={formData.budget}
-                onChange={(e) => setFormData({ ...formData, budget: Number(e.target.value) })}
+                value={formData.budget ?? ""}
+                onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                 className="w-full h-[52px] px-4 rounded-2xl bg-[#fafafa] dark:bg-[#181d26] border border-[#d5d5d5] dark:border-[#282f3a] text-[15px] text-[#202020] dark:text-white outline-none focus:border-[#ff573d] focus:bg-white dark:focus:bg-[#181d26] transition"
               />
             </div>

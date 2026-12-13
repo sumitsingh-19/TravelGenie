@@ -9,14 +9,15 @@ export function ThemeProvider({ children }) {
       if (savedTheme === "dark" || savedTheme === "light") {
         return savedTheme;
       }
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      return "dark";
     } catch {
-      return "light";
+      return "dark";
     }
   });
 
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
     if (theme === "dark") {
       root.classList.add("dark");
       document.body.classList.add("dark");
